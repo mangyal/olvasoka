@@ -44,8 +44,9 @@ ke-fe
   mondatban több is: `{l}a-li {m}a-mi.`. A program ettől nem írja nagybetűvel, csak a Megjelenés beállítása
   szerint körvonalasan mutatja; a `{m}i-ki` és a `mi-ki` ugyanaz a tétel. Szó közepén (`mi-{k}i`) és
   nagybetűvel (`{M}i-ki`) nem jelölhető, az ilyen tétel figyelmeztetéssel kimarad.
-- Egy tétel legfeljebb 20 karakter, mondat 40. A vessző elválaszt: az `a, á, e` sor három tétel.
-- Ami több szóból áll, az mondat (`a ló húz.`). Mondatba ezért nem kerülhet vessző. A mondatok a
+- Egy tétel legfeljebb 20 karakter, mondat 40. Egy cella (a `lists.txt`-ben egy sor) egy kártya: a vessző
+  nem választ el, a tétel része. Az `a, á, e` ezért egy kártya; három kártyához három cella kell.
+- Ami több szóból áll, az mondat (`a ló húz.`). A mondatban lehet vessző (`{k}a-ti, hív a pa-pa.`). A mondatok a
   szavak után, külön jönnek; takarásnál szavanként takarhatók; a Keresd meg!-ben nem szerepelnek.
 - A listanevek egyediek (kis-/nagybetűtől függetlenül).
 

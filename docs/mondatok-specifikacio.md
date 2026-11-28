@@ -66,8 +66,8 @@ Problémák:
   vonatkozó korlátot mutatja.
 - **M-6** A mondat elején és végén levágjuk a szóközt; a mondaton belüli többszörös szóköz egynek számít
   (a tételkulcsban is). A nem törő szóköz (a táblázatba másolva gyakori) is szóköznek számít.
-- **M-6a** A mondaton belül nem lehet vessző: a lista a vesszőnél tételt bont (F-L1), így a
-  `Jaj, a ló húz.` két tétel lesz (`Jaj` és `a ló húz.`). Lásd D-6.
+- **M-6a** *(Megszűnt, 2.17.)* A vessző már nem bont tételt (specifikacio.md F-L1g), így a mondatban
+  lehet vessző: a `Jaj, a ló húz.` egy tétel. Lásd D-6.
 
 ### Felolvasás: megjelenítés
 
@@ -129,7 +129,7 @@ Problémák:
 | D-3 | Telefon álló nézetben egy 30+ karakteres mondat kicsi lesz. Kell-e sortörés? | Most nem; ha a használatban gond, 2. fázis. |
 | D-4 | Mondatok a Keresd meg!-ben? | Nem most (M-9). |
 | D-5 | A tervezet többi javaslata (M-1–M-12) | Elfogadva. |
-| D-6 | Vessző a mondatban (a lista vesszőnél bont) | Marad a bontás; mondaton belül nem lehet vessző (M-6a). |
+| D-6 | Vessző a mondatban (a lista vesszőnél bont) | *(Felülírva 2026-11-28.)* A vessző nem bont: egy cella egy kártya, a mondatban lehet vessző (F-L1g). |
 | D-7 | Csak mondatos kijelölésnél a Keresd meg! üzenete | Saját üzenet (M-9). |
 | D-8 | Az elfogadás 3. pontja „rövidebb előbb”, de a példa két mondata egyformán 3 szavas | Az M-3 dönt: a szószám a csoport, azonos szószámnál a blokkon belül véletlen sorrend. |
 | D-9 | Mondatban a szóhatáron összeállhat-e többjegyű betű (`ház sarka` → `zs`)? | Nem: a `tokenize()` szavanként bont. |

@@ -19,14 +19,14 @@ test('táblázat: oszloponként egy lista, első sor a név, névsorban', () => 
     '45. oldal,Á-A-E,,# 2. oldal',
     'fa,á,,ma',
     'ke-fe,,,',
-    '"lu-fi, fa",pá,,',
+    '"{k}a-ti, hív a pa-pa.",pá,,',
   ].join('\r\n');
   const r = parseSheetCsv(csv);
   assert.deepEqual(r.lists, [
     { name: '2. oldal', items: ['ma'] },
-    { name: '45. oldal', items: ['fa', 'ke-fe', 'lu-fi', 'fa'] },
+    { name: '45. oldal', items: ['fa', 'ke-fe', 'ka-ti, hív a pa-pa.'], marks: new Map([['ka-ti, hív a pa-pa.', [{ start: 0, end: 1 }]]]) },
     { name: 'Á-A-E', items: ['á', 'pá'] },
-  ], 'üres oszlop csendben kimarad; a cellán belüli vessző elválaszt; a név eleji # elhagyható; az ismétlődő tétel marad (2.14)');
+  ], 'üres oszlop csendben kimarad; a cellán belüli vessző nem bont (F-L1g); a név eleji # elhagyható');
   assert.deepEqual(r.problems, []);
 });
 
