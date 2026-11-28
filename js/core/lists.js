@@ -9,10 +9,11 @@
 //   # Másik lista
 //   tétel
 //
-// Egy sor egy tétel (a vessző is elválaszt). Az üres sorok nem számítanak.
+// Egy sor egy tétel. A vessző a tétel része (`{k}a-ti, hív a pa-pa.` egy mondat). Az üres sorok nem
+// számítanak.
 //
 // Táblázat: minden oszlop egy lista, az első sor a lista neve, alatta a tételek, cellánként
-// egy (a vessző itt is elválaszt). Az üres cellák nem számítanak. Ha a második sorban igaz/hamis
+// egy (a vessző itt is a tétel része). Az üres cellák nem számítanak. Ha a második sorban igaz/hamis
 // érték áll (TRUE/FALSE, IGAZ/HAMIS, pl. jelölőnégyzet), az nem tétel, hanem azt mondja meg, hogy a
 // lista első betöltéskor ki legyen-e jelölve (F-L1d).
 //
@@ -55,33 +56,31 @@ function createBuilder() {
     },
     get open() { return cur !== null; },
     /**
-     * Egy forrásegység (sor vagy cella) tételei: vessző választja el őket. Az ismétlődő tétel a helyén
-     * marad (2.14, S-1): ahányszor szerepel, annyiszor nagyobb eséllyel kerül a Felolvasás körébe.
+     * Egy forrásegység (sor vagy cella) egy tétel (F-L1g): a vessző nem bont, a tétel része. Az ismétlődő
+     * tétel a helyén marad (2.14, S-1): ahányszor szerepel, annyiszor nagyobb eséllyel kerül a Felolvasás körébe.
      */
     items(text, at) {
       if (!cur) return;
-      for (const part of text.split(',')) {
-        const clean = cleanItem(part);          // M-6: a belső szóközök egyre vonva
-        if (!clean) continue;
-        const { text: item, marks } = parseMarks(clean);   // NB-5: a zárójelek leválnak
-        if (item === null || marks === null) {               // NB-3
-          problems.push(`${at}: a „${clean}” jelölése hibás (a kapcsos zárójelbe egy szó első betűje kerülhet, kisbetűvel), kimaradt.`);
-          continue;
-        }
-        if (item.startsWith('#')) {             // F-L5: #-tel kezdődő tétel nem lehet
-          problems.push(`${at}: a „${item}” #-tel kezdődik, ezért kimaradt.`);
-          continue;
-        }
-        const len = [...item].length, max = maxLenOf(item);   // M-5: mondatra 40, másra 20
-        if (len > max) {
-          problems.push(`${at}: a „${item}” túl hosszú (${len}/${max} karakter), kimaradt.`);
-          continue;
-        }
-        cur.items.push(item);
-        if (marks.length) {                     // NB-5a: a lista első jelölt előfordulása
-          cur.marks ??= new Map();
-          if (!cur.marks.has(item)) cur.marks.set(item, marks);
-        }
+      const clean = cleanItem(text);          // M-6: a belső szóközök egyre vonva
+      if (!clean) return;
+      const { text: item, marks } = parseMarks(clean);   // NB-5: a zárójelek leválnak
+      if (item === null || marks === null) {               // NB-3
+        problems.push(`${at}: a „${clean}” jelölése hibás (a kapcsos zárójelbe egy szó első betűje kerülhet, kisbetűvel), kimaradt.`);
+        return;
+      }
+      if (item.startsWith('#')) {             // F-L5: #-tel kezdődő tétel nem lehet
+        problems.push(`${at}: a „${item}” #-tel kezdődik, ezért kimaradt.`);
+        return;
+      }
+      const len = [...item].length, max = maxLenOf(item);   // M-5: mondatra 40, másra 20
+      if (len > max) {
+        problems.push(`${at}: a „${item}” túl hosszú (${len}/${max} karakter), kimaradt.`);
+        return;
+      }
+      cur.items.push(item);
+      if (marks.length) {                     // NB-5a: a lista első jelölt előfordulása
+        cur.marks ??= new Map();
+        if (!cur.marks.has(item)) cur.marks.set(item, marks);
       }
     },
     done(preset = []) {

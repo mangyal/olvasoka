@@ -57,7 +57,7 @@ test('jelölés: szó közepén hibás, kötőjel után is (döntés 2026-11-25)
 });
 
 test('lista: a tétel a zárójel nélküli alak, a jelölés a lista marks térképében', () => {
-  const r = parseListsText('# Mi\n{m}i-ki\n{sz}é-ke, mi-ki\n{l}a-li {m}a-mi.');
+  const r = parseListsText('# Mi\n{m}i-ki\n{sz}é-ke\nmi-ki\n{l}a-li {m}a-mi.');
   assert.deepEqual(r.problems, []);
   const [l] = r.lists;
   assert.deepEqual(l.items, ['mi-ki', 'szé-ke', 'mi-ki', 'la-li ma-mi.']);
