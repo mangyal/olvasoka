@@ -1955,3 +1955,65 @@ test('kártya: a szülői felületen, a Súgóban, a bemutatóban, játék közb
 
   assert.deepEqual(where, []);
 });
+
+// ================= Jogi oldalak (docs/jogi-szovegek-specifikacio.md) =================
+
+/** Jogi oldal megnyitása (a szöveg a jogi/*.md-ből töltődik). */
+async function openLegal(opts, path, { route } = {}) {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', ...opts });
+  if (route) await ctx.route(route, (r) => r.fulfill({ status: 404, body: '' }));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(base + path);
+  await page.waitForFunction(() => !document.getElementById('jogi').hasAttribute('aria-busy'), null, { timeout: 15000 });
+  return { page, ctx, errors };
+}
+
+for (const [dir, h1] of [['impresszum', 'Impresszum'], ['adatkezeles', 'Adatkezelési tájékoztató']]) {
+  for (const [name, opts] of [['desktop', DESKTOP], ['telefon', PHONE], ['320×256', { viewport: { width: 320, height: 256 } }]]) {
+    test(`jogi oldal /${dir}/ (${name}): a Markdown megjelenik, nincs vízszintes túlcsordulás`, async () => {
+      const { page, ctx, errors } = await openLegal(opts, `${dir}/`);
+      assert.equal((await page.textContent('#jogi h1')).trim(), h1);
+      assert.equal(await page.title(), `${h1} · Olvasóka`);
+      assert.ok(await page.locator('#jogi h2').count() > 0, 'nincsenek szakaszcímek');
+      assert.equal(await page.isVisible('.jogi-error'), false);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'vízszintes görgetés');
+      assert.equal(await page.getAttribute('.jogi-back', 'href'), '../');
+      const back = await page.$eval('.jogi-back', (e) => e.getBoundingClientRect().height);
+      assert.ok(back >= 44, `a vissza link érintési célja ${back}px`);
+      for (const h of await page.$$eval('.jogi-foot a, .jogi-foot [aria-current]', (a) => a.map((x) => x.getBoundingClientRect().height))) assert.ok(h >= 44);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    });
+  }
+}
+
+test('jogi oldal: telefonon a táblázat soronként kártya, a fejléc a cellák fölött', async () => {
+  const { page, ctx } = await openLegal(PHONE, 'adatkezeles/');
+  assert.equal(await page.$eval('#jogi thead', (e) => e.getBoundingClientRect().height <= 1), true, 'a fejléc rejtve');
+  assert.equal(await page.$eval('#jogi tr', (e) => getComputedStyle(e).display), 'block');
+  assert.equal(await page.$eval('#jogi td:nth-child(2)', (e) => getComputedStyle(e, '::before').content), '"Miért kell"');
+  await ctx.close();
+});
+
+test('jogi oldal: ha a szöveg nem tölthető be, hibaüzenet és újrapróbálás; a cím látszik', async () => {
+  const { page, ctx } = await openLegal(PHONE, 'impresszum/', { route: /jogi\/impresszum\.md/ });
+  assert.ok(await page.isVisible('.jogi-error'));
+  assert.ok(await page.isVisible('#jogiRetry'));
+  assert.equal(await page.isVisible('.jogi-loading'), false);
+  assert.equal((await page.textContent('#jogi h1')).trim(), 'Impresszum');
+  await ctx.close();
+});
+
+test('jogi oldal: a vissza link az appba visz, a lábléc a másik oldalra', async () => {
+  const { page, ctx } = await openLegal(DESKTOP, 'impresszum/');
+  await page.click('.jogi-foot a');
+  await page.waitForURL(/\/adatkezeles\/$/);
+  await page.waitForFunction(() => !document.getElementById('jogi').hasAttribute('aria-busy'));
+  assert.equal((await page.textContent('#jogi h1')).trim(), 'Adatkezelési tájékoztató');
+  await page.click('.jogi-back');
+  await page.waitForURL(base);
+  await page.waitForSelector('#startBtn');
+  await ctx.close();
+});
