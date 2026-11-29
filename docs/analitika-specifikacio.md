@@ -15,7 +15,7 @@ A fejlesztő lássa, hogyan használják a programot (hány kör, melyik játék
 
 ## 3. Események
 
-Az oldalmegtekintést az Umami magától rögzíti. Ezen felül:
+Az oldalmegtekintést az Umami magától rögzíti, a jogi oldalakét (`/impresszum/`, `/adatkezeles/`) is (docs/jogi-szovegek-specifikacio.md). Ezen felül:
 
 | Esemény | Mikor | Adatok |
 |---|---|---|

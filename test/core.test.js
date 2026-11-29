@@ -5,25 +5,31 @@ import { parseListsText } from '../js/core/lists.js';
 import { clampSettings, normalizeState } from '../js/core/settings.js';
 
 test('9.12 tételek tisztítása', () => {
-  const r = parseListsText('# L\nő, a ,\n\nx, #kimarad, a, A, ' + 'x'.repeat(21));
-  assert.deepEqual(r.lists[0].items, ['ő', 'a', 'x', 'a', 'A'], 'NFC; kis-/nagybetű megmarad; a #-es kimarad, az ismétlődő marad (2.14)');
+  const r = parseListsText('# L\no\u030B\n a \n\nx\na\nA\n' + 'x'.repeat(21));
+  assert.deepEqual(r.lists[0].items, ['ő', 'a', 'x', 'a', 'A'], 'NFC; kis-/nagybetű megmarad; az ismétlődő marad (2.14)');
   assert.equal([...r.lists[0].items[0]].length, 1, 'NFC: egy karakter');
-  assert.ok(r.problems.some((p) => /„#kimarad” #-tel kezdődik/.test(p)), '#-es tétel: figyelmeztetés');
   assert.ok(r.problems.some((p) => /túl hosszú \(21\/20/.test(p)), 'túl hosszú: figyelmeztetés');
-  assert.equal(r.problems.length, 2, 'az ismétlődés nem figyelmeztetés');
+  assert.equal(r.problems.length, 1, 'az ismétlődés nem figyelmeztetés');
   assert.equal('duplicates' in r, false);
 });
 
 test('2.14 S-1: a kétszer beírt tétel 2 sor, a helyén, figyelmeztetés nélkül', () => {
-  const r = parseListsText('# L\nk\nm\nk\nk, s');
+  const r = parseListsText('# L\nk\nm\nk\nk\ns');
   assert.deepEqual(r.lists[0].items, ['k', 'm', 'k', 'k', 's']);
   assert.deepEqual(r.problems, []);
+});
+
+test('F-L1g: a vessző nem bont, a sor egy tétel', () => {
+  const r = parseListsText('# L\n{k}a-ti, hív a pa-pa.\nJaj, a ló!\na, e');
+  assert.deepEqual(r.problems, []);
+  assert.deepEqual(r.lists[0].items, ['ka-ti, hív a pa-pa.', 'Jaj, a ló!', 'a, e']);
+  assert.deepEqual(r.lists[0].marks?.get('ka-ti, hív a pa-pa.'), [{ start: 0, end: 1 }], 'a jelölés megmarad');
 });
 
 test('lists.txt: értelmezés', () => {
   const r = parseListsText([
     'árva sor', '',
-    '# Első ', 'a', 'a', ' b ', 'c, d', '', 'y'.repeat(21),
+    '# Első ', 'a', 'a', ' b ', 'c', 'd', '', 'y'.repeat(21),
     '# első', 'x',
     '#', 'z',
     '## Üres',
@@ -31,7 +37,7 @@ test('lists.txt: értelmezés', () => {
   assert.deepEqual(r.lists, [{ name: 'Első', items: ['a', 'a', 'b', 'c', 'd'] }, { name: 'Üres', items: [] }]);
   assert.equal(r.problems.length, 4);
   assert.match(r.problems[0], /^Az 1\. sor az első csomag neve előtt áll/);
-  assert.match(r.problems[1], /9\. sor.*túl hosszú/);
+  assert.match(r.problems[1], /10\. sor.*túl hosszú/);
   assert.match(r.problems[2], /már szerepel/);
   assert.match(r.problems[3], /hiányzik a csomag neve/);
   assert.equal(parseListsText('o\u030B\n').lists.length, 0, 'fejléc nélkül nincs lista');

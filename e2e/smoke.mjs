@@ -131,3 +131,32 @@ test('a dev verziója ≥ az élesé', () => {
   assert.ok(cmp(seen.dev, seen.prod) >= 0,
     `a dev (${seen.dev}) régebbi, mint az éles (${seen.prod}): olvaszd vissza a main-t a dev-be`);
 });
+
+// Jogi oldalak (docs/jogi-szovegek-specifikacio.md): a dev-en kötelezők; az élesen akkor, ha a kiadás már
+// tartalmazza őket (amíg nem: kihagyva). A szöveg a jogi/*.md-ből töltődik be.
+for (const [dir, h1] of [['impresszum', 'Impresszum'], ['adatkezeles', 'Adatkezelési tájékoztató']]) {
+  for (const env of ['dev', 'prod']) {
+    test(`jogi oldal (${env}): /${env === 'dev' ? 'dev/' : ''}${dir}/ betölt, a szöveg megjelenik`, async (t) => {
+      const ctx = await newContext();
+      const page = await ctx.newPage();
+      try {
+        // A GitHub Pages a sűrű kérésekre néha 429-et ad (a füstteszt sok oldalt nyit): ilyenkor újrapróbál.
+        let res;
+        for (let n = 0; ; n++) {
+          res = await page.goto(url(`${env === 'dev' ? 'dev/' : ''}${dir}/`), { waitUntil: 'load' });
+          if (!(res?.status() === 429 || res?.status() >= 500) || n >= 5) break;
+          console.log(`  ${dir} (${env}): HTTP ${res.status()}, újrapróbálás 15 mp múlva`);
+          await new Promise((r) => setTimeout(r, 15000));
+        }
+        if (env === 'prod' && res?.status() === 404) { t.skip('az éles kiadásban még nincs jogi oldal'); return; }
+        assert.equal(res?.status(), 200);
+        await page.waitForFunction(() => !document.getElementById('jogi')?.hasAttribute('aria-busy'), null, { timeout: 15000 });
+        assert.equal((await page.textContent('#jogi h1')).trim(), h1);
+        assert.ok(await page.locator('#jogi h2, #jogi li').count() > 0, 'a Markdown szöveg nem jelent meg');
+        assert.equal(await page.locator('.jogi-error').isVisible(), false, 'betöltési hiba látszik');
+      } finally {
+        await ctx.close();
+      }
+    });
+  }
+}

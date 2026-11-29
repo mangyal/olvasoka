@@ -44,8 +44,9 @@ ke-fe
   mondatban több is: `{l}a-li {m}a-mi.`. A program ettől nem írja nagybetűvel, csak a Megjelenés beállítása
   szerint körvonalasan mutatja; a `{m}i-ki` és a `mi-ki` ugyanaz a tétel. Szó közepén (`mi-{k}i`) és
   nagybetűvel (`{M}i-ki`) nem jelölhető, az ilyen tétel figyelmeztetéssel kimarad.
-- Egy tétel legfeljebb 20 karakter, mondat 40. A vessző elválaszt: az `a, á, e` sor három tétel.
-- Ami több szóból áll, az mondat (`a ló húz.`). Mondatba ezért nem kerülhet vessző. A mondatok a
+- Egy tétel legfeljebb 20 karakter, mondat 40. Egy cella (a `lists.txt`-ben egy sor) egy kártya: a vessző
+  nem választ el, a tétel része. Az `a, á, e` ezért egy kártya; három kártyához három cella kell.
+- Ami több szóból áll, az mondat (`a ló húz.`). A mondatban lehet vessző (`{k}a-ti, hív a pa-pa.`). A mondatok a
   szavak után, külön jönnek; takarásnál szavanként takarhatók; a Keresd meg!-ben nem szerepelnek.
 - A listanevek egyediek (kis-/nagybetűtől függetlenül).
 
@@ -58,6 +59,24 @@ sorral van baj. Az oldal közben működik: a hibás részt kihagyja, a többit 
 
 A teszt néhány konkrét tételt is keres a listákban (`test/core.test.js`, `SAMPLES`). Ha egy listát
 szándékosan átnevezel vagy kiveszel belőle egy ilyen tételt, ott is írd át.
+
+## Jogi szövegek szerkesztése
+
+Az impresszum (a felhasználási feltételekkel) és az adatkezelési tájékoztató szövege nem a kódban van, hanem
+két Markdown-fájlban: [`jogi/impresszum.md`](jogi/impresszum.md) és [`jogi/adatkezeles.md`](jogi/adatkezeles.md).
+Az oldalak (`/impresszum/`, `/adatkezeles/`) megnyitáskor ezeket töltik be. A szöveg módosításához csak a
+`.md` fájlt kell szerkeszteni (GitHubon a ceruza ikonnal), kódot nem. Mint minden változás, ez is a dev-en
+keresztül kerül élesbe.
+
+- `#` az oldal címe (egy fájlban egy), `##` szakasz, `###` alszakasz.
+- `- ` felsorolás (két szóköz behúzással egymásba ágyazható), `1. ` számozott lista.
+- `**félkövér**`, `*dőlt*`, link: `[szöveg](https://…)`, vagy `<https://…>` és `<nev@domain.hu>`.
+- Táblázat: `| a | b |` sorok, a fejléc alatt `| --- | --- |`. Telefonon soronként kártyaként jelenik meg.
+- Nyers HTML nem megy át (szövegként jelenik meg).
+- Módosításkor a „Hatályos: …” dátumot is írd át.
+
+A teszt (`test/jogi.test.js`) ellenőrzi, hogy megvan a cím és a „Hatályos:” sor, és nem maradt kitöltetlen
+`[szögletes zárójeles]` rész. Ha valami nem stimmel, a GitHub *Actions* fülén piros ✕ jelenik meg.
 
 ## Használat
 
@@ -118,6 +137,8 @@ Statikus oldal, build lépés és függőségek nélkül; natív ES modulok.
 
 ```
 index.html          markup
+impresszum/, adatkezeles/  a jogi oldalak (a szöveg a jogi/*.md-ből, docs/jogi-szovegek-specifikacio.md)
+jogi/               a jogi szövegek Markdownban (README: Jogi szövegek szerkesztése)
 lists.txt           a listák
 parok.json          Keresd meg!: hasonló betűpárok, költségek, nehézségi görbe (docs/keresd-meg-heurisztika.md)
 hangok.json         betűszínezés: magánhangzók, zöngés és zöngétlen mássalhangzók (docs/megjelenes-specifikacio.md SZ-3)
@@ -135,6 +156,7 @@ js/core/            tiszta, DOM-mentes logika (Node-ban tesztelve)
   look.js             Megjelenés: a Minta tételei és a telefonos összegzés
   type-filter.js      tételszűrő: típusok, chipek állapota, szűrés
   csv.js              CSV-olvasó
+  markdown.js         a jogi oldalak kis Markdown-értelmezője (biztonságos HTML)
   source.js           forrás: táblázat, tartalékként lists.txt
   tour.js             Első lépések: megjelenítési feltétel, célelem, szövegek, a buborék helye
   selection.js        listák kijelölése
@@ -157,6 +179,7 @@ js/core/            tiszta, DOM-mentes logika (Node-ban tesztelve)
   haladas-config.js   Haladás: a haladas.json ellenőrzése és alapértékei
 js/data/            localStorage, a Haladás naplója (progress-log.js), a listák letöltése, anonim statisztika (analytics.js)
 js/ui/              szülői felület, gyakorlás, Keresd meg!, Haladás nézet, jutalomválasztó, jutalmak (lufi, panda, konfetti), bemutató
+js/jogi.js          a jogi oldalak betöltője
 js/font.js          betűtípus-kapu (Arial, ha nincs: Arimo)
 js/main.js          indítás
 test/               node --test
@@ -166,6 +189,7 @@ test/               node --test
 
 A követelmények, döntések és elfogadási kritériumok: [`docs/specifikacio.md`](docs/specifikacio.md).
 A Haladás nézet: [`docs/haladas-specifikacio.md`](docs/haladas-specifikacio.md).
+A jogi oldalak: [`docs/jogi-szovegek-specifikacio.md`](docs/jogi-szovegek-specifikacio.md).
 
 ## Fejlesztés
 

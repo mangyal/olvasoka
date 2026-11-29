@@ -49,6 +49,12 @@ bontott változatot írja le. Ahol egy pont az 1.2-höz képest változott, a 0.
 | 6 | Jutalom | A lufik felszállnak, egy oldalt álló hőlégfúvó szele sodorja őket; kimenve alul visszajönnek. | F-R8–F-R11, U-R1 |
 | 7 | PWA | Telepíthető, offline is induló alkalmazás lufi ikonnal; Arimo a repóból; képernyőzár gyakorlás alatt; a súgó a telepítést is említi. | N2, N8, N9, F-F2, U-A7a |
 
+### 2.17 (a 2.16-hoz képest)
+
+| # | Terület | Változás | Érintett pontok |
+|---|---|---|---|
+| 1 | Vessző | A vessző már nem bont tételt: egy cella (a `lists.txt`-ben egy sor) egy kártya, a vessző a tétel része. Így a mondatba kerülhet vessző (`{k}a-ti, hív a pa-pa.`). Megszűnt M-6a; D-6 felülírva. | F-L1, F-L1a, F-L1g, F-L5, M-6a |
+
 ### 2.16 (a 2.15-höz képest)
 
 Részletek, elfogadási kritériumok és döntések: [mondatok-specifikacio.md](mondatok-specifikacio.md).
@@ -232,7 +238,7 @@ A `covered` a látható tétel szótagjainak takarási állapota (F-P21).
   ke-fe
   ```
   A `#`-tel kezdődő sor új lista neve, alatta soronként egy tétel. Az üres sorok nem számítanak.
-  A vessző is elválaszt: az `a, á, e` sor három tétel.
+  *(2.17)* A vessző nem választ el, a tétel része (F-L1g).
 - **F-L2** A listák névsorban jelennek meg: magyar ábécérend, a számok számként (2. oldal < 10. oldal). A fájlbeli sorrend nem számít.
 - **F-L3** A listanév **egyedi** (levágva, kis-/nagybetűre nem érzékenyen). A második azonos nevű lista
   kimarad, a szülői felület figyelmeztet a sorszámmal.
@@ -248,11 +254,11 @@ A `covered` a látható tétel szótagjainak takarási állapota (F-P21).
   5. Max. 20 karakter (kódpontban), mondatra (2.16, M-5) 40. A hosszabb kimarad, a szülői felület megnevezi
      a sorszámmal és a vonatkozó korláttal (`25/20`, `41/40`).
 
-  *(2.16)* **Mondat** az a tétel, amelyben (levágás után) szóköz van (M-1). Mondaton belül nem lehet vessző,
-  mert a vessző tételt bont (M-6a).
+  *(2.16)* **Mondat** az a tétel, amelyben (levágás után) szóköz van (M-1). *(2.17)* A mondatban lehet vessző
+  (`{k}a-ti, hív a pa-pa.`), mert a vessző nem bont tételt (F-L1g).
 
-  `#`-tel kezdődő tétel nem lehet: a `#`-tel kezdődő sor listanév, a vessző után álló `#`-es tétel pedig
-  kimarad, figyelmeztetéssel a sorszámmal.
+  `#`-tel kezdődő tétel nem lehet: a `lists.txt`-ben a `#`-tel kezdődő sor listanév, a táblázatban a `#`-tel
+  kezdődő cella (a név sora alatt) kimarad, figyelmeztetéssel a cellával.
 - **F-L6** A tétel **pontosan úgy jelenik meg, ahogy le van írva**. Tilos a `text-transform` és
   bármilyen kis-/nagybetű konverzió.
 - **F-L7** A fájl nem lehet úgy hibás, hogy semmi ne jelenjen meg: a program mindig a helyes részeket
@@ -266,11 +272,17 @@ A `covered` a látható tétel szótagjainak takarási állapota (F-P21).
   | fa        | á     | pá-va     |
   | ke-fe     | pá    | pu-li     |
   ```
-  Az üres cellák nem számítanak; a cellán belüli vessző is elválaszt. A név elején álló `#` elhagyható.
+  Az üres cellák nem számítanak. *(2.17)* Egy cella egy tétel, a cellán belüli vessző nem bont (F-L1g).
+  A név elején álló `#` elhagyható.
   A második sorban állhat igaz/hamis jelölő (F-L1d).
 - **F-L1b** A szabályok ugyanazok, mint a `lists.txt`-nél (F-L2–F-L7): névsor, egyedi név, tisztítás,
   hosszkorlát. A helymegjelölés a cella: „A táblázat B3 cellája: …”. A név és tétel nélküli oszlop csendben
   kimarad; a név nélküli, de tételes oszlop figyelmeztetéssel.
+- **F-L1g Vessző (2.17).** A vessző nem választ el tételt, sem a táblázat cellájában, sem a `lists.txt`
+  sorában: egy cella vagy sor egy kártya, a vessző a tétel része. A `{k}a-ti, hív a pa-pa.` egy mondat,
+  a `Jaj, a ló!` is egy. A korábbi `a, á, e` alakú cellából egy (mondatnak számító) kártya lesz, ezért
+  ilyen cellát külön cellákra kell bontani. A takarás, a színezés és a szótagszám a vesszőt írásjelként
+  kezeli, mint a pontot.
 - **F-L1d Alapból kijelölt listák (2.15).** Ha egy oszlop második sorában igaz/hamis érték áll (`TRUE`/`FALSE`
   vagy `IGAZ`/`HAMIS`, kis- és nagybetűtől függetlenül; a Google jelölőnégyzete `TRUE`/`FALSE`), az a cella
   nem tétel, hanem azt mondja meg, hogy a lista alapból ki legyen-e jelölve. Ha a második sorban bármi más
