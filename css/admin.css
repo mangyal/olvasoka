@@ -689,3 +689,29 @@ dialog.sheet,.how:modal{position:fixed;inset:auto 0 0 0;margin:0;width:100%;max-
   .tf-sub{min-height:48px;padding:0 10px;font-size:15px;gap:12px}
   .tf-sub input{width:22px;height:22px}
 }
+
+/* ================= Jogi linkek (docs/jogi-szovegek-specifikacio.md, 3.) =================
+   Egy halvány sor: „Impresszum · Adatkezelés”. Asztalin a bal oszlop alján (ha a csomaglista hosszú, alul tapad,
+   a lista fölötte görget); keskeny nézetben a görgetés végén (a rögzített Indítás-sáv fölött, a .work alsó
+   kitöltése miatt nem takarja); fekvő telefonon a bal oszlop alján. A fejléc nem változik. */
+.legal-links{display:flex;align-items:center;gap:2px;font-size:13px;color:var(--ink-2)}
+.legal-links a{color:var(--ink-2);text-underline-offset:2px;min-height:32px;display:inline-flex;align-items:center;padding:0 6px;border-radius:var(--r-ctl)}
+.legal-links a:hover{color:var(--ink)}
+.legal-links a:first-child{padding-left:0}
+.legal-side{margin-top:auto;position:sticky;bottom:-20px;background:var(--paper);border-top:1px solid var(--paper-2);padding:6px 0 0}
+.legal-end{display:none}
+@media (hover:none) and (pointer:coarse){.legal-links a{min-height:44px}}
+@media (max-width:899px),(max-height:500px) and (orientation:landscape){
+  .legal-end{display:flex;order:10;justify-content:center;margin:24px var(--gut) 0;padding-top:8px;border-top:1px solid var(--paper-2)}
+  .legal-links a{min-height:44px;padding:0 8px}
+  .legal-links a:first-child{padding-left:8px}
+}
+/* fekvő telefon (két oszlop): a bal oszlop utolsó sora, a csomagválasztó fölötte görget */
+@media (max-height:500px) and (orientation:landscape) and (min-width:568px){
+  .picker{grid-row:3/6}
+  .legal-end{grid-column:1;grid-row:6;align-self:end;justify-content:flex-start;margin:0;padding:0 0 calc(8px + env(safe-area-inset-bottom,0px));border-top:0}
+  .legal-links a:first-child{padding-left:0}
+}
+.help-legal{display:flex;flex-wrap:wrap;column-gap:16px;margin:4px 0 0;font-size:14px}
+.help-legal a{color:var(--accent);min-height:32px;display:inline-flex;align-items:center}
+@media (hover:none) and (pointer:coarse),(max-width:600px){.help-legal a{min-height:44px}}
