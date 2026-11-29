@@ -512,7 +512,10 @@ test('Súgó: Adatvédelem rész a telepítési sor alatt, a szöveg szó szerin
     const cs = getComputedStyle(p);
     return {
       h: h.tagName + ':' + h.textContent.trim(), cls: p.className, text: p.textContent.replace(/\s+/g, ' ').trim(),
-      afterInstall: inst.nextElementSibling === h, beforeActions: p.nextElementSibling.classList.contains('help-actions'),
+      afterInstall: inst.nextElementSibling === h,
+      // a jogi linkek sora (docs/jogi-szovegek-specifikacio.md, 3.) az Adatvédelem szöveg és a gombsor között
+      beforeActions: p.nextElementSibling.classList.contains('help-legal') && p.nextElementSibling.nextElementSibling.classList.contains('help-actions'),
+      legal: [...p.nextElementSibling.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')]),
       size: cs.fontSize, color: cs.color, ink: getComputedStyle(document.body).color, instColor: getComputedStyle(inst).color,
       hGap: parseFloat(getComputedStyle(h).marginTop),
     };
@@ -528,6 +531,7 @@ test('Súgó: Adatvédelem rész a telepítési sor alatt, a szöveg szó szerin
   assert.equal(info.color, info.ink, 'a szövegszín, nem szürke');
   assert.notEqual(info.color, info.instColor);
   assert.equal(info.hGap, 20, '20 px felső térköz');
+  assert.deepEqual(info.legal, [['Adatkezelési tájékoztató', 'adatkezeles/'], ['Impresszum', 'impresszum/']]);
   await ctx.close();
 });
 
@@ -2015,5 +2019,72 @@ test('jogi oldal: a vissza link az appba visz, a lábléc a másik oldalra', asy
   await page.click('.jogi-back');
   await page.waitForURL(base);
   await page.waitForSelector('#startBtn');
+  await ctx.close();
+});
+
+// ---------- Jogi linkek az appban (docs/jogi-szovegek-specifikacio.md, 3.) ----------
+const legalLinks = (page) => page.$$eval('.legal-links', (ns) => ns.filter((n) => n.getBoundingClientRect().width > 0).map((n) => ({
+  id: n.id, links: [...n.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href'), Math.round(a.getBoundingClientRect().height)]),
+})));
+const LEGAL = [['Impresszum', 'impresszum/'], ['Adatkezelés', 'adatkezeles/']];
+/** A görgető tartalom végére görget (keskeny nézet: .work; fekvő: a bal oszlop). */
+const scrollEnd = (page) => page.evaluate(() => { for (const q of ['.work', '.picker', '#sidebar']) { const e = document.querySelector(q); if (e) e.scrollTop = 1e6; } });
+/** Az elem nincs takarva: a közepén ő (vagy a gyereke) a legfelső elem. */
+const uncovered = (page, q) => page.$eval(q, (e) => [...e.querySelectorAll('a')].every((a) => {
+  const r = a.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return r.bottom <= innerHeight && r.top >= 0 && (top === a || a.contains(top));
+}));
+
+test('jogi linkek, asztali: a bal oszlop alján, egy sor; hosszú listánál is látszik (alul tapad)', async () => {
+  for (const opts of [DESKTOP, SMALL]) {
+    const { page, ctx } = await open(opts);
+    const v = await legalLinks(page);
+    assert.equal(v.length, 1, 'egy látható linksor');
+    assert.equal(v[0].id, 'legalSide');
+    assert.deepEqual(v[0].links.map(([t, h]) => [t, h]), LEGAL);
+    const side = await rect(page, '#sidebar'), row = await rect(page, '#legalSide');
+    assert.ok(row.bottom <= side.bottom + 1 && side.bottom - row.bottom <= 24, 'a bal oszlop alján');
+    assert.ok(await uncovered(page, '#legalSide'), 'görgetés nélkül látszik, semmi nem takarja');
+    await ctx.close();
+  }
+});
+
+test('jogi linkek, keskeny nézet: a görgetés végén, az Indítás-sáv nem takarja; 44 px érintési cél', async () => {
+  for (const [name, opts] of [['tablet', TABLET], ['telefon', PHONE], ['320×568', { viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true }]]) {
+    const { page, ctx } = await open(opts);
+    const v = await legalLinks(page);
+    assert.equal(v.length, 1, `${name}: egy látható linksor`);
+    assert.equal(v[0].id, 'legalEnd', name);
+    assert.deepEqual(v[0].links.map(([t, h]) => [t, h]), LEGAL);
+    for (const [t, , h] of v[0].links) assert.ok(h >= 44, `${name}: ${t} ${h}px`);
+    const last = await page.$eval('.work', (w) => [...w.children].filter((c) => c.getBoundingClientRect().height > 0)
+      .sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0].id);
+    assert.equal(last, 'legalEnd', `${name}: a görgetés legvégén`);
+    await scrollEnd(page);
+    assert.ok(await uncovered(page, '#legalEnd'), `${name}: a végére görgetve látszik, az Indítás-sáv nem takarja`);
+    await ctx.close();
+  }
+});
+
+test('jogi linkek, fekvő telefon: a bal oszlop alján, az Indítás nem csúszik le', async () => {
+  const { page, ctx } = await open(PHONE_LAND);
+  const v = await legalLinks(page);
+  assert.equal(v.length, 1);
+  assert.equal(v[0].id, 'legalEnd');
+  for (const [t, , h] of v[0].links) assert.ok(h >= 44, `${t} ${h}px`);
+  const row = await rect(page, '#legalEnd'), picker = await rect(page, '#picker'), start = await rect(page, '#startBtn');
+  assert.ok(row.right <= start.left, 'a bal oszlopban');
+  assert.ok(row.top >= picker.bottom - 1, 'a csomagválasztó alatt, nem fedi');
+  assert.ok(await uncovered(page, '#legalEnd'));
+  assert.ok(await inViewport(page, '#startBtn'), 'az Indítás látszik');
+  await ctx.close();
+});
+
+test('jogi linkek: a linkre kattintva a jogi oldal nyílik', async () => {
+  const { page, ctx } = await open(DESKTOP);
+  await page.click('#legalSide a[href="adatkezeles/"]');
+  await page.waitForURL(/\/adatkezeles\/$/);
+  await page.waitForFunction(() => !document.getElementById('jogi').hasAttribute('aria-busy'));
+  assert.equal((await page.textContent('#jogi h1')).trim(), 'Adatkezelési tájékoztató');
   await ctx.close();
 });

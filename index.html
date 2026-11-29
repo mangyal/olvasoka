@@ -72,6 +72,8 @@
       </div>
       <ul class="nav" id="listNav"></ul>
       <p class="nav-hint muted" id="navHint">Tipp: egérrel végighúzva több csomagot is kijelölhetsz egyszerre.</p>
+      <!-- jogi linkek (docs/jogi-szovegek-specifikacio.md, 3.): asztalin a bal oszlop alján -->
+      <nav class="legal-links legal-side" id="legalSide" aria-label="Jogi információk"><a href="impresszum/">Impresszum</a><span aria-hidden="true">·</span><a href="adatkezeles/">Adatkezelés</a></nav>
     </nav>
 
     <!-- keskeny nézet (4.): álló tableten pipálható chipek, telefonon csomag gomb + előnézet + alsó lap -->
@@ -312,6 +314,8 @@
         </div>
       </dialog>
     </aside>
+    <!-- jogi linkek, keskeny és fekvő nézetben: a görgetés végén / a bal oszlop alján (docs/jogi-szovegek-specifikacio.md, 3.) -->
+    <nav class="legal-links legal-end" id="legalEnd" aria-label="Jogi információk"><a href="impresszum/">Impresszum</a><span aria-hidden="true">·</span><a href="adatkezeles/">Adatkezelés</a></nav>
   </main>
 
   <!-- WCAG 1.4.10 alatti ablak (< 320 px széles vagy < 256 px magas): a szülői felület helyett tájékoztató.
@@ -398,6 +402,7 @@
   <p class="muted help-install">Telepítve teljes képernyőn, internet nélkül is fut. iPhone/iPad: Safari › Megosztás › Főképernyőhöz adás. Android: Chrome › Telepítés.</p>
   <h3 id="helpPrivacyH">Adatvédelem</h3>
   <p class="help-privacy">A program névtelen használati statisztikát küld, például hogy hány kört játszotok, melyik játékkal, melyik csomagokból, és mennyi idő után indul az első kör. Sütit nem használ, regisztráció nincs. A gyerekről, a kártyákról és a haladásról semmi nem hagyja el ezt a készüléket.</p>
+  <p class="help-legal"><a href="adatkezeles/">Adatkezelési tájékoztató</a><a href="impresszum/">Impresszum</a></p>
   <div class="dlg-actions help-actions">
     <button type="button" class="btn-text help-font" id="fontBtn">Betűteszt</button>
     <button type="button" class="btn btn-secondary" id="tourAgain">Bemutató újra</button>
