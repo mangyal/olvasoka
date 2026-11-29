@@ -140,7 +140,14 @@ for (const [dir, h1] of [['impresszum', 'Impresszum'], ['adatkezeles', 'Adatkeze
       const ctx = await newContext();
       const page = await ctx.newPage();
       try {
-        const res = await page.goto(url(`${env === 'dev' ? 'dev/' : ''}${dir}/`), { waitUntil: 'load' });
+        // A GitHub Pages a sűrű kérésekre néha 429-et ad (a füstteszt sok oldalt nyit): ilyenkor újrapróbál.
+        let res;
+        for (let n = 0; ; n++) {
+          res = await page.goto(url(`${env === 'dev' ? 'dev/' : ''}${dir}/`), { waitUntil: 'load' });
+          if (!(res?.status() === 429 || res?.status() >= 500) || n >= 5) break;
+          console.log(`  ${dir} (${env}): HTTP ${res.status()}, újrapróbálás 15 mp múlva`);
+          await new Promise((r) => setTimeout(r, 15000));
+        }
         if (env === 'prod' && res?.status() === 404) { t.skip('az éles kiadásban még nincs jogi oldal'); return; }
         assert.equal(res?.status(), 200);
         await page.waitForFunction(() => !document.getElementById('jogi')?.hasAttribute('aria-busy'), null, { timeout: 15000 });
