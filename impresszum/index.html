@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Impresszum · Olvasóka</title>
+<!-- A szöveg a jogi/impresszum.md fájlban van, nem itt (docs/jogi-szovegek-specifikacio.md). -->
+<meta name="theme-color" content="#2E6B66">
+<link rel="icon" href="../img/icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../img/icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="../img/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="../css/tokens.css">
+<link rel="stylesheet" href="../css/jogi.css">
+<script type="module" src="../js/jogi.js"></script>
+</head>
+<body class="jogi-page">
+<header class="jogi-top">
+  <a class="jogi-back" href="../"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Vissza az Olvasókához</a>
+</header>
+<main id="jogi" class="jogi" data-src="../jogi/impresszum.md" aria-busy="true">
+  <h1>Impresszum</h1>
+  <p class="jogi-loading muted">Betöltés…</p>
+  <p class="jogi-error" hidden>A szöveg most nem tölthető be. Ellenőrizd az internetkapcsolatot, és <button type="button" class="btn-text" id="jogiRetry">próbáld újra</button>.</p>
+  <noscript><p>Az oldal megjelenítéséhez JavaScript kell. A szöveg itt is olvasható: <a href="../jogi/impresszum.md">jogi/impresszum.md</a>.</p></noscript>
+</main>
+<footer class="jogi-foot">
+  <nav aria-label="Jogi információk"><span aria-current="page">Impresszum</span><span aria-hidden="true">·</span><a href="../adatkezeles/">Adatkezelés</a></nav>
+</footer>
+</body>
+</html>
