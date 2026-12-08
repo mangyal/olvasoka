@@ -4,7 +4,7 @@
 // (az időfeltételt a unit tesztek fedik le).
 
 import { readFileSync } from 'node:fs';
-import { parseListsText } from '../js/core/lists.js';
+import { snapshotLists } from '../js/core/snapshot.js';
 
 /** k nappal ezelőtti helyi nap (YYYY-MM-DD). */
 export function ago(k, now = Date.now()) {
@@ -40,9 +40,9 @@ export function seedRoot(o, now = Date.now()) {
   return { v: 1, deviceId: 'r-seed', child: 'default', events: [], daily, rounds: [], lists: {} };
 }
 
-/** A repó lists.txt-jének listái és egyedi tételei (a localhoston ezek töltődnek be). */
+/** A tesztek lists.json fixture-jének csomagjai és egyedi tételei (a layout-teszt szervere ezt szolgálja ki). */
 export function repoLists() {
-  const { lists } = parseListsText(readFileSync(new URL('../lists.txt', import.meta.url), 'utf8'));
+  const { lists } = snapshotLists(JSON.parse(readFileSync(new URL('../test/fixtures/lists-json/app.json', import.meta.url), 'utf8')));
   const items = [...new Set(lists.flatMap((l) => l.items.map((x) => x.normalize('NFC').trim())))];
   return { lists, items };
 }
