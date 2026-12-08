@@ -233,7 +233,7 @@ A migráció kézi (döntés 2026-12-08); migrációs szkript nincs.
 1. Miklós kézzel elkészíti az egyesített sheetet a két mai sheetből (2. pont szerkezete):
    - kártyák fül: a dev sheet oszlopsorrendjében; a csak prodban létező csomagok a végére kerülnek; a 2. sori TRUE/FALSE jelölő kimarad,
    - `packs` fül: `id` (a névből, ékezet nélkül, ütközésnél sorszámmal), `name` = mai oszlopcím, `stage` = `prod`, ha a prod sheetben is szerepel, különben `dev`, `default` = a mai 2. sori jelölő alapján.
-2. Ha egy csomag (név szerint) mindkét sheetben szerepel, de a kártyái eltérnek, Miklós dönti el, melyik változat kerül át. Ha a `default` jelölő tér el, a prod jelölője érvényes.
+2. Ha egy csomag (név szerint) mindkét sheetben szerepel, de a kártyái eltérnek, Miklós dönti el, melyik változat kerül át. A `default` értékeket Miklós kézzel állítja be.
 3. **Ellenőrzés:** az új sheet a régiekkel összevetve környezetenként: csomagnevek, kártyák (ismétlésekkel), alapból kijelölt csomagok. A sorrendet nem kell összevetni (az szándékosan változik). Várt különbség: a csak prodban létező csomag a devben is megjelenik (a prod a dev része).
 4. Miklós beállítja az új változókat.
 5. Dev import, teszt devben, élesítés, release.
@@ -294,7 +294,7 @@ Alapelv: amíg a release nem ér prodra, a prod app a mai módon (Google Sheet, 
 | PR6 | Takarítás | `lists.txt`, `parseSheetCsv`/`parseListsText`, `source.js`, `SHEETS` konfiguráció, régi változók, régi dokumentáció | `dev` → `main` | nincs |
 
 Kézi lépések:
-- PR1 után: Miklós kézzel elkészíti az egyesített sheetet (7. pont), és beállítja az új változókat. Innentől él a tartalomfagyasztás.
+- PR1 után: Miklós kézzel elkészíti az egyesített sheetet (7. pont), és beállítja az új változókat. Innentől él a tartalomfagyasztás. **Kész (2026-12-08):** az egyesített sheet („Olvasóka - master sheet”, fülek: `Lists` = kártyák, `Metadata` = packs) a PR1 validátorával hibátlan (25 csomag, ebből 21 prod; default: 11–18), a régi dev és prod sheettel összevetve csak a szándékos eltérések maradtak (a 2–5. csomag a dev változata, a default értékek). A `LISTS_SHEET_CARDS_CSV_URL` és `LISTS_SHEET_PACKS_CSV_URL` változó beállítva. A tartalomfagyasztás él.
 - PR5 merge előtt: Miklós jóváhagyja a tájékoztató szövegét.
 
 A workflow-k a `main` kódjával futnak, és a PR1 validátorát használják. Ezért a D1 `infra/*` ága a PR1 moduljait is tartalmazza (a PR1 merge-elt állapotából). Ezek az appot nem érintik, így a `main`-en sem változik a futó prod app. A `dev` a D1 utáni szinkronnal kapja meg ugyanezt.
@@ -340,4 +340,4 @@ Visszalépés:
 - `packs` fül `default` oszlop: `TRUE`, `FALSE` vagy üres (a Google jelölőnégyzete a jelöletlen cellát `FALSE`-ként exportálja). Más érték: `INVALID_DEFAULT`.
 - `packs` fül fejléce: az oszlopok név szerint (`id`, `name`, `stage`, `default`, `newLetters`, `description`), bármilyen sorrendben. Hiányzó kötelező oszlop (`id`, `name`, `stage`): új hibakód, `MISSING_COLUMN`. Az ismeretlen oszlop nem számít.
 - A kártyák fül teljesen üres oszlopa (azonosító és kártya nélkül) és a `packs` fül teljesen üres sora csendben kimarad. Az azonosító nélküli, de kártyát tartalmazó oszlop továbbra is 1. hiba.
-- Migráció (7.): kézi, migrációs szkript (PR2) nincs. Eltérő `default` jelölőnél a prod jelölője érvényes. A PR-ok számozása nem változik.
+- Migráció (7.): kézi, migrációs szkript (PR2) nincs. A `default` értékeket Miklós kézzel állította be. A PR-ok számozása nem változik.
