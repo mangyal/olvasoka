@@ -34,7 +34,7 @@ test('normalizeState: a régi állapot tour nélkül is betölthető, a többi m
   const s = normalizeState(v3);
   assert.equal(s.tour, null);
   assert.equal(s.hideHelp, true);
-  assert.deepEqual(s.lastLists, ['A']);
+  assert.deepEqual(s.legacyLastLists, ['A']);
   const v4 = normalizeState({ v: 4, mode: 'find', find: { cards: 6 } });
   assert.equal(v4.tour, null);
   assert.equal(v4.mode, 'find');

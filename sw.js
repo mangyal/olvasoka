@@ -3,7 +3,8 @@
 // Stratégia: hálózat először, 3 mp után vagy hálózat nélkül a tárolt példány. Így online mindig
 // a friss verzió fut (nem kell verziót léptetni), offline pedig a legutóbbi. Csak a saját
 // fájlokat kezeli; a külső címek (a Google táblázat is) érintetlenül mennek a hálózatra.
-// A lists.txt-t sem kezeli: annak offline állapotát a program maga jelzi (F-L8, F-L9).
+// A kártyacsomagokat (lists.json, és a régi lists.txt) sem kezeli: azok offline állapotát a program maga
+// jelzi (F-L8, F-L9; docs/lists-json-specifikacio.md 6.1).
 //
 // Egy oldalbetöltés egy forrásból: a 3 mp-es döntés az oldalon (navigáción) születik, és az oldal
 // többi fájlja ugyanonnan jön. Hálózatról jött oldalhoz a fájlok is a hálózatról jönnek (időkorlát
@@ -131,7 +132,7 @@ const pageSource = new Map();
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.endsWith('/lists.txt')) return;
+  if (req.method !== 'GET' || url.origin !== self.location.origin || /\/lists\.(txt|json)$/.test(url.pathname)) return;
   if (!IS_DEV && isDevPath(url.pathname)) return;
   if (req.mode === 'navigate') e.respondWith(navigate(e));
   else if (pageSource.get(e.clientId) === 'cache') e.respondWith(cacheFirst(e));

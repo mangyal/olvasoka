@@ -75,5 +75,5 @@ test('beállítások és tárolt állapot', () => {
   assert.deepEqual(clampSettings({ flashMs: 99999, gapMs: -3, count: 0, source: 'all' }), { flashMs: 25000, gapMs: 0, count: 1, source: 'all', mixed: false });
   assert.equal(clampSettings({ flashMs: 0 }).flashMs, 0, '0 = kézi léptetés');
   assert.equal(clampSettings({ flashMs: 1234 }).flashMs, 1000);
-  assert.deepEqual(normalizeState('szemét').cache, null);
+  assert.deepEqual(normalizeState('szemét').listsCache, null);
 });

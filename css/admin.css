@@ -138,10 +138,6 @@ dialog p{margin:0 0 12px}
 .source .btn-text:disabled{color:var(--ink-2);cursor:default}
 .ext{color:var(--accent);text-decoration:none}
 .ext:hover{text-decoration:underline}
-.fallback{font-size:13px;margin-top:6px}
-.fallback summary{cursor:pointer;width:max-content;list-style-position:inside}
-.fallback summary::marker{color:var(--warn)}
-.fallback p{margin:4px 0 0;max-width:60ch}
 
 
 /* ================= jobb panel (design spec 3–4.) ================= */
@@ -380,7 +376,6 @@ dialog.sheet,.how:modal{position:fixed;inset:auto 0 0 0;margin:0;width:100%;max-
   .estimate,.start-msg{max-width:42vw}
   .editor{margin-top:4px;padding-block:0}
   .source{border-top:0;padding-top:0}
-  .fallback{margin-top:0}
 }
 /* telefonos előnézet (4.1): kis kártyák, összecsukva két sor, a többi levágva */
 .pv-note{margin:0;font-size:14px}

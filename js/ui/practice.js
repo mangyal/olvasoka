@@ -81,17 +81,17 @@ export function createPractice(el, { onExit, progress = null, onRoundEnd = () =>
   /* ---------- kör ---------- */
   /**
    * roundItems: a kör sorai, ismétlésekkel (2.14); settings.mixed: „Kevert sorrend” (F-8, F-9)
-   * @param {{ listNames?: string[], undoMs?: number, marks?: Map<string, {start:number,end:number}[]>, look?: {color:string, mark:string} }} [opt]
-   *   listNames, undoMs: a Haladás naplójához; marks, look: a Megjelenés (J-1)
+   * @param {{ packs?: {id:string, name:string}[], undoMs?: number, marks?: Map<string, {start:number,end:number}[]>, look?: {color:string, mark:string} }} [opt]
+   *   packs (a kör csomagjai), undoMs: a Haladás naplójához; marks, look: a Megjelenés (J-1)
    */
-  function start(roundItems, settings, ev, { listNames = [], undoMs, marks: m = new Map(), look: lk = look } = {}) {
+  function start(roundItems, settings, ev, { packs = [], undoMs, marks: m = new Map(), look: lk = look } = {}) {
     items = roundItems;
     marks = m; look = lk; shownKey = '';
     const seq = buildReadSequence(items, settings.count, { mixed: settings.mixed });
     showStage('practice', ev);
     lastPt = ev && ev.clientX != null && ev.detail ? { x: ev.clientX, y: ev.clientY } : null;
     st = startRound(seq, settings.flashMs, settings.gapMs, performance.now(), { undoMs });
-    progress?.beginRound({ seq: st.seq, items, listNames, flashMs: settings.flashMs, gapMs: settings.gapMs, count: settings.count,
+    progress?.beginRound({ seq: st.seq, items, packs, flashMs: settings.flashMs, gapMs: settings.gapMs, count: settings.count,
       order: settings.mixed ? 'mixed' : 'grouped' });
     buildProgress(st.seq.length);
     layout();

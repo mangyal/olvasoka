@@ -6,12 +6,11 @@ import { fetchLists, fetchPairs, fetchProgressConfig, fetchSounds } from './data
 import { setClasses, applyLook } from './ui/glyphs.js';
 import { createProgressLog } from './data/progress-log.js';
 import { resolve as resolveProgress } from './core/haladas-config.js';
-import { parseByKind } from './core/source.js';
+import { readSnapshot, snapshotLists } from './core/snapshot.js';
 import { clampSettings, clampFind, clampLook, normalizeMode, levelToDegree } from './core/settings.js';
 import { clampFilter } from './core/type-filter.js';
 import { buildTasks, effectiveCards } from './core/find.js';
-import { nameKey } from './core/items.js';
-import { clickSelect, paint, reconcile, existing, wantedSelection } from './core/selection.js';
+import { clickSelect, paint, reconcile, existing, wantedSelection, namesToIds } from './core/selection.js';
 import { initFont, fontLooksRight } from './font.js';
 import { ENV } from './core/env.js';
 import { VERSION } from './version.js';
@@ -59,40 +58,52 @@ const saved = store.read();
 
 const app = {
   lists: [], problems: [], selected: [], anchor: null,
-  preset: [],                       // a táblázatban alapból kijelölt listák neve (F-L1d)
-  // a szülő még nem választott csomagot (az „Összes csomag” is választás): a kijelölés a táblázat jelölőit követi, és nem mentődik (F-L1d).
-  // Az üresen mentett kijelölés („Egyik sem”) újratöltéskor szintén a táblázat jelölőit kapja (döntés 2026-11-18).
-  autoSel: saved.lastLists.length === 0 && saved.settings.source !== 'all',
+  preset: [],                       // az alapból kijelölt (default) csomagok id-je (F-L1d)
+  // a szülő még nem választott csomagot (az „Összes csomag” is választás): a kijelölés a default csomagokat követi, és nem mentődik (F-L1d).
+  // Az üresen mentett kijelölés („Egyik sem”) újratöltéskor szintén a default csomagokat kapja (döntés 2026-11-18).
+  // A régi, név szerint mentett kijelölés (lastPacks null) választásnak számít; az első betöltéskor id-re alakul.
+  autoSel: saved.lastPacks !== null && saved.lastPacks.length === 0 && saved.settings.source !== 'all',
   emptied: false,                   // a szülő ebben a munkamenetben mindent kivett: frissítéskor is üres marad
   listsState: 'loading',            // 'loading' | 'ok' | 'stale' | 'error'
-  loadError: '', fetchedAt: saved.cache?.fetchedAt || 0,
+  loadError: '', fetchedAt: saved.listsCache?.fetchedAt || 0,
   mode: saved.mode,                 // a kiválasztott játék: 'read' | 'find'
-  settings: saved.settings, find: saved.find, lastLists: saved.lastLists, hideHelp: saved.hideHelp,
+  settings: saved.settings, find: saved.find, hideHelp: saved.hideHelp,
+  lastPacks: saved.lastPacks || [],  // a szülő saját kijelölése: csomag-azonosítók (lists-json 6.2)
   look: saved.look,                 // Megjelenés (docs/megjelenes-specifikacio.md, MJ-1–MJ-3)
   typeFilter: saved.typeFilter,     // tételszűrő: a kikapcsolt típuskulcsok (SZR-6)
   // Első lépések (docs/bemutato-specifikacio.md, 5.); ha a helyi tárolás nem írható, a munkamenetből
   tour: saved.tour || readSessionTour(),
   pairs: { state: 'loading', cc: null },  // a Keresd meg! konfigurációja (parok.json); 'failed': a fül inaktív
-  kind: saved.cache?.kind || null,  // amiből a látható listák jöttek
-  fallback: '',                     // miért nem a táblázatból jöttek (F-L13)
   font: { state: 'loading', name: 'Arial' },
   // élő érték: ha egy későbbi írás bukik (pl. betelt a tárhely), a figyelmeztetés is megjelenik (F-S4)
   get storageOK() { return store.available; },
 };
-let cache = saved.cache;
+let listsCache = saved.listsCache;   // a legutóbb letöltött lists.json (6.1); a régi `cache` mezőt nem olvassa
+/** A régi, név szerint mentett kijelölés, amíg a csomagok be nem töltődnek (6.2); utána null. */
+let legacyNames = saved.lastPacks === null ? saved.legacyLastLists : null;
 
-// azonnali indulás a legutóbb letöltött listákkal, amíg a friss megjön
-if (cache) {
-  const p = parseByKind(cache.kind, cache.text);
-  app.lists = p.lists; app.problems = p.problems; app.preset = p.preset;
+/** Új csomagok az appban; a régi, név szerinti kijelölés az első alkalommal id-re alakul (6.2). */
+function setLists({ lists, problems, preset }) {
+  app.lists = lists; app.problems = problems; app.preset = preset;
+  if (legacyNames && lists.length) {
+    app.lastPacks = namesToIds(legacyNames, lists);
+    legacyNames = null;
+  }
+}
+
+// azonnali indulás a legutóbb letöltött csomagokkal, amíg a friss megjön (az ismeretlen vagy hibás tárolt példány nem számít)
+if (listsCache) {
+  try { setLists(snapshotLists(readSnapshot(listsCache.text))); } catch { listsCache = null; }
 }
 
 function persist() {
   // amíg a parok.json nem jött meg (vagy hibás), a tárolt mód nem íródik felül: legközelebb újra próbálja
   const mode = app.pairs.state === 'ok' ? app.mode : saved.mode;
-  // amíg a szülő nem választott listát, a kijelölés (és vele a tételforrás) nem mentődik: legközelebb is a táblázat jelölői döntenek
-  const sel = app.autoSel ? { lastLists: [], settings: { ...app.settings, source: 'list' } } : { lastLists: app.lastLists, settings: app.settings };
-  return store.write({ v: 4, mode: normalizeMode(mode), settings: sel.settings, find: app.find, look: app.look, typeFilter: app.typeFilter, lastLists: sel.lastLists, hideHelp: app.hideHelp, tour: app.tour, cache });
+  // amíg a szülő nem választott csomagot, a kijelölés (és vele a tételforrás) nem mentődik: legközelebb is a default csomagok döntenek
+  const sel = app.autoSel ? { lastPacks: [], settings: { ...app.settings, source: 'list' } } : { lastPacks: app.lastPacks, settings: app.settings };
+  // amíg a régi, név szerinti kijelölés nem alakult id-re (nincs még betöltött csomag), a nevek megmaradnak
+  const packs = legacyNames ? { lastLists: legacyNames } : { lastPacks: sel.lastPacks };
+  return store.write({ v: 4, mode: normalizeMode(mode), settings: sel.settings, find: app.find, look: app.look, typeFilter: app.typeFilter, ...packs, hideHelp: app.hideHelp, tour: app.tour, listsCache });
 }
 
 /* Első lépések: ha a localStorage nem írható (pl. privát ablak), a sessionStorage-ba kerül, hogy a
@@ -110,9 +121,10 @@ function storeTour(how) {
   if (persist()) return;
   try { sessionStorage.setItem(`${ENV.storageKey}_tour`, JSON.stringify(app.tour)); } catch { /* memóriában marad */ }
 }
-const listKeys = () => app.lists.map((l) => nameKey(l.name));
+/** A kijelölés kulcsai: a csomagok id-je, megjelenési sorrendben (lists-json 6.2). */
+const listKeys = () => app.lists.map((l) => l.id);
 
-/* A látható pipák (app.selected) és a szülő saját kijelölése (app.lastLists) a „Kijelölt csomagok” forrásnál
+/* A látható pipák (app.selected) és a szülő saját kijelölése (app.lastPacks) a „Kijelölt csomagok” forrásnál
    ugyanaz. „Összes csomag” forrásnál minden csomag pipás, a saját kijelölés viszont nem változik: a kapcsolóval
    visszaváltva az jön vissza (docs/kartyacsomagok-specifikacio.md, 3.1). */
 const isAll = () => app.settings.source === 'all';
@@ -122,7 +134,7 @@ function setSelection(sel) {
   // Összesnél, és amíg nincs betöltött csomag, a saját kijelölés nem változik
   if (isAll() || !app.lists.length) return;
   const set = new Set(sel);
-  app.lastLists = app.lists.filter((l) => set.has(nameKey(l.name))).map((l) => l.name);
+  app.lastPacks = app.lists.filter((l) => set.has(l.id)).map((l) => l.id);
 }
 
 function pickSelected() {
@@ -131,8 +143,8 @@ function pickSelected() {
   if (isAll()) { setSelection(keys); return; }
   if (app.emptied) { setSelection([]); return; }
   const want = wantedSelection(app.autoSel
-    ? { source: 'list', selected: [], last: [], preset: app.preset.map(nameKey), keys }
-    : { source: 'list', selected: app.selected, last: app.lastLists.map(nameKey), preset: app.preset.map(nameKey), keys });
+    ? { source: 'list', selected: [], last: [], preset: app.preset, keys }
+    : { source: 'list', selected: app.selected, last: app.lastPacks, preset: app.preset, keys });
   setSelection(reconcile(want, keys));
 }
 
@@ -150,8 +162,8 @@ function choose(sel, anchor = app.anchor) {
 // elérhető, memóriában fut; a gyakorlást semmi nem akasztja meg.
 const progress = createProgressLog({ key: ENV.progressKey, config: resolveProgress(null, { skipDayRules: ENV.skipDayRules }) });
 
-/** A kör csomagjainak nevei: „Összes csomag” módban mind, különben a kijelöltek. */
-const roundListNames = () => (app.settings.source === 'all' ? app.lists.map((l) => l.name) : app.lastLists);
+/** A kör csomagjai: „Összes csomag” módban mind, különben a kijelöltek (megjelenési sorrendben). */
+const roundPacks = () => (app.settings.source === 'all' ? app.lists : app.lists.filter((l) => app.lastPacks.includes(l.id)));
 
 const practice = createPractice(el, {
   onExit: () => { el.admin.hidden = false; admin.render(); },
@@ -164,7 +176,7 @@ const practice = createPractice(el, {
 function trackRoundStart(game, cards) {
   roundNo += 1;
   const all = app.settings.source === 'all';
-  const names = roundListNames();
+  const names = roundPacks().map((l) => l.name);
   // colorMode, markMode: a Megjelenés; filtered: a tételszűrő kizárt-e tételt (N-3); a játék a `game` mezőben
   const base = { game, round: roundNo, lists: all ? '(összes lista)' : names.join(' | '), listCount: names.length,
     colorMode: app.look.color, markMode: app.look.mark, filtered: admin.roundFiltered() };
@@ -228,14 +240,14 @@ el.progressBtn.addEventListener('click', () => { if (!practice.active) location.
 
 const admin = createAdmin(el, app, {
   // kattintás egy csomagra: a pipáját váltja; range (Shift): tartomány az előző kattintott sortól. Visszaadja az új állapotot.
-  select(name, { range = false } = {}) {
-    const r = clickSelect(app.selected, nameKey(name), { range, anchor: app.anchor, keys: listKeys() });
+  select(id, { range = false } = {}) {
+    const r = clickSelect(app.selected, id, { range, anchor: app.anchor, keys: listKeys() });
     choose(r.sel, r.anchor);
     return r.on;
   },
   // egérrel végighúzva: a sor az első sor új állapotát kapja
-  paint(name, on) {
-    const k = nameKey(name);
+  paint(id, on) {
+    const k = id;
     if (app.selected.includes(k) === on && !isAll()) return;
     choose(paint(app.selected, [k], on, listKeys()));
   },
@@ -266,7 +278,7 @@ const admin = createAdmin(el, app, {
       app.autoSel = false;
       // Összes: minden pipás; Kijelölt: a szülő legutóbbi saját kijelölése (lehet üres is)
       const keys = listKeys();
-      setSelection(isAll() ? keys : existing(app.lastLists.map(nameKey), keys));
+      setSelection(isAll() ? keys : existing(app.lastPacks, keys));
       app.emptied = !app.selected.length;
     }
     persist(); admin.render();
@@ -290,7 +302,7 @@ const admin = createAdmin(el, app, {
     }
     trackFirstRound('read');
     trackRoundStart('read');
-    practice.start(admin.roundItems(), app.settings, ev, { listNames: roundListNames(), undoMs: progress.config.szures.javitott_melle_ms,
+    practice.start(admin.roundItems(), app.settings, ev, { packs: roundPacks().map((l) => ({ id: l.id, name: l.name })), undoMs: progress.config.szures.javitott_melle_ms,
       marks: admin.roundMarks(), look: app.look });
   },
   fontTest() {
@@ -311,10 +323,10 @@ async function refresh() {
   app.listsState = 'loading'; admin.render();
   try {
     const r = await fetchLists();
-    app.lists = r.lists; app.problems = r.problems; app.preset = r.preset || []; app.loadError = '';
+    setLists(r); app.loadError = '';
     app.listsState = 'ok'; app.fetchedAt = Date.now();
-    app.kind = r.kind; app.fallback = r.fallback;
-    cache = { text: r.text, fetchedAt: app.fetchedAt, kind: r.kind };
+    // a friss snapshot lép a tárolt helyére (6.1)
+    listsCache = { schemaVersion: r.snapshot.schemaVersion, generatedAt: r.snapshot.generatedAt, fetchedAt: app.fetchedAt, text: r.text };
     persist();
     if (app.lists.length) progress.syncLists(app.lists);
     progressView.refresh();
