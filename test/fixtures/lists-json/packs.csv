@@ -1,0 +1,5 @@
+id,name,stage,default,newLetters,description
+l1,Szótagok,dev,,m sz,"Új betűk: m, sz 👨‍👩‍👧"
+l2,Magánhangzók 🙂,prod,TRUE,a e,
+mondatok,Szótagok,prod,,,
+draft-1,Vázlat,draft,,,
