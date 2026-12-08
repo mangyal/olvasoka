@@ -1,0 +1,50 @@
+name: Listák élesítése (prod)
+
+# docs/lists-json-specifikacio.md 5.3. Actions → Listák élesítése (prod) → Run workflow (ág: main).
+# A kézi indítás maga a jóváhagyás; prodra semmi nem kerül automatikusan.
+#
+# 1. A táblázatot NEM olvassa: a forrás a lists-data ág dev.json-ja (a devben tesztelt snapshot).
+# 2. Újravalidálja a dev.json-t, megtartja a prod stage-ű csomagokat (environment: prod,
+#    sourceGeneratedAt = a dev generatedAt). Hiba, ha nincs prod csomag, vagy nincs köztük default.
+# 3. Különbség a jelenlegi prod.json-hoz képest az összesítőben.
+# 4. A jelenlegi prod.json → prod.prev.json (első élesítéskor kimarad), majd az új prod.json.
+# 5. Commit a lists-data ágra, majd a Kiadás (GitHub Pages) workflow indítása.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: lists
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATA: ${{ runner.temp }}/lists-data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: A lists-data ág
+        run: bash .github/scripts/lists-data.sh open "$DATA"
+
+      - name: Prod snapshot a dev.json-ból
+        run: node .github/scripts/lists.mjs promote --data "$DATA"
+
+      - name: Commit (lists-data/prod.json, prod.prev.json)
+        run: |
+          src=$(node -p "JSON.parse(require('fs').readFileSync(process.env.DATA + '/prod.json','utf8')).sourceGeneratedAt")
+          bash .github/scripts/lists-data.sh save "$DATA" "Listák: élesítés (dev $src)"
+
+      - name: Kiadás indítása
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main -R "${{ github.repository }}"

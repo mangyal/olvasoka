@@ -1,0 +1,82 @@
+name: Listák importálása (dev)
+
+# docs/lists-json-specifikacio.md 5.2. Actions → Listák importálása (dev) → Run workflow (ág: main).
+#
+# 1. A két fül letöltése (LISTS_SHEET_CARDS_CSV_URL, LISTS_SHEET_PACKS_CSV_URL repository variable-ök;
+#    előtte ellenőrzi, hogy egy Google fájl két fülének CSV címei-e).
+# 2. Validálás (dev és prod részhalmaz), a dev snapshot (dev.json) felépítése. Bármely hibánál megáll,
+#    és minden hibát listáz a naplóban és az összesítőben (cella-hivatkozással).
+# 3. Adat-füstteszt: a dev kódfa (dev ág) a snapshotot lists.json-ként kapja, és a kódfa saját
+#    e2e/lists-data.mjs tesztje lefut. Ha a dev kódfa még nem a lists.json-ból tölt (PR4 előtt), az import
+#    itt megáll (12. pont). A szkript a kódfa gyökerében lévő lists.json-t szolgálja ki és ellenőrzi.
+# 4. Különbség az előző dev.json-hoz képest az összesítőben.
+# 5. Commit a lists-data ágra (dev.json), majd a Kiadás (GitHub Pages) workflow indítása.
+#
+# Hiba esetén nincs commit. A Google a közzétett CSV-t kb. 5 percig gyorsítótárazza: közvetlenül
+# szerkesztés után régi tartalom jöhet, vagy a két fül eltérése miatt hiba; néhány perc múlva újra kell futtatni.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # push a lists-data ágra
+  actions: write    # a Kiadás workflow indítása
+
+concurrency:
+  group: lists
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATA: ${{ runner.temp }}/lists-data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: A lists-data ág
+        run: bash .github/scripts/lists-data.sh open "$DATA" new
+
+      - name: Letöltés, validálás, dev snapshot
+        env:
+          LISTS_SHEET_CARDS_CSV_URL: ${{ vars.LISTS_SHEET_CARDS_CSV_URL }}
+          LISTS_SHEET_PACKS_CSV_URL: ${{ vars.LISTS_SHEET_PACKS_CSV_URL }}
+        run: node .github/scripts/lists.mjs import --data "$DATA"
+
+      - name: A dev kódfa (adat-füstteszthez)
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+          path: devtree
+
+      - name: Tölt-e a dev kódfa lists.json-t
+        run: |
+          set -e
+          node .github/scripts/lists.mjs check-tree --tree devtree
+          if [ ! -f devtree/e2e/lists-data.mjs ]; then
+            echo "::error::a dev kódfában nincs e2e/lists-data.mjs (adat-füstteszt)."
+            exit 1
+          fi
+          cp "$DATA/dev.json" devtree/lists.json
+
+      - name: Adat-füstteszt (Playwright)
+        working-directory: devtree
+        run: |
+          set -e
+          npm ci
+          npx playwright install --with-deps chromium
+          node --test e2e/lists-data.mjs
+
+      - name: Commit (lists-data/dev.json)
+        run: |
+          at=$(node -p "JSON.parse(require('fs').readFileSync(process.env.DATA + '/dev.json','utf8')).generatedAt")
+          bash .github/scripts/lists-data.sh save "$DATA" "Listák: dev import ($at)"
+
+      - name: Kiadás indítása
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main -R "${{ github.repository }}"

@@ -1,0 +1,46 @@
+name: Listák visszaállítása (prod)
+
+# docs/lists-json-specifikacio.md 5.4. Actions → Listák visszaállítása (prod) → Run workflow (ág: main).
+#
+# Felcseréli a lists-data ág prod.json és prod.prev.json fájlját (egy lépés vissza; ismételt futtatás =
+# újra előre), majd elindítja a Kiadás (GitHub Pages) workflow-t. Hiba, ha nincs prod.prev.json
+# (a második élesítéstől érhető el).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: lists
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATA: ${{ runner.temp }}/lists-data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: A lists-data ág
+        run: bash .github/scripts/lists-data.sh open "$DATA"
+
+      - name: prod.json ⇄ prod.prev.json
+        run: node .github/scripts/lists.mjs rollback --data "$DATA"
+
+      - name: Commit
+        run: |
+          at=$(node -p "JSON.parse(require('fs').readFileSync(process.env.DATA + '/prod.json','utf8')).generatedAt")
+          bash .github/scripts/lists-data.sh save "$DATA" "Listák: visszaállítás ($at)"
+
+      - name: Kiadás indítása
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main -R "${{ github.repository }}"
