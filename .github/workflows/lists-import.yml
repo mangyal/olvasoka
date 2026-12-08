@@ -30,10 +30,11 @@ jobs:
   import:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      DATA: ${{ runner.temp }}/lists-data
     steps:
       - uses: actions/checkout@v4
+      # a lists-data ág munkamappája (a runner context a job szintű env-ben nem érhető el)
+      - name: Munkamappa
+        run: echo "DATA=$RUNNER_TEMP/lists-data" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
