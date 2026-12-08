@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "environment": "dev",
+  "generatedAt": "2026-12-07T20:00:00Z",
+  "sourceGeneratedAt": null,
+  "packs": [
+    {
+      "id": "l2",
+      "name": "Magánhangzók 🙂",
+      "stage": "prod",
+      "default": true,
+      "newLetters": [
+        "a",
+        "e"
+      ],
+      "description": null,
+      "cards": [
+        "a",
+        "e",
+        "a"
+      ]
+    },
+    {
+      "id": "l1",
+      "name": "Szótagok",
+      "stage": "dev",
+      "default": false,
+      "newLetters": [
+        "m",
+        "sz"
+      ],
+      "description": "Új betűk: m, sz 👨‍👩‍👧",
+      "cards": [
+        "{m}a-ma",
+        "ma",
+        "ma"
+      ]
+    },
+    {
+      "id": "mondatok",
+      "name": "Szótagok",
+      "stage": "prod",
+      "default": false,
+      "newLetters": [],
+      "description": null,
+      "cards": [
+        "{k}a-ti, hív a pa-pa.",
+        "a 👨‍👩‍👧 jön."
+      ]
+    }
+  ]
+}

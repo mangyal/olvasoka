@@ -16,6 +16,31 @@ export const isSentence = (s) => cleanItem(s).includes(' ');
 /** A tételre vonatkozó hosszkorlát (M-5): mondatra 40, minden másra 20 karakter. */
 export const maxLenOf = (s) => (isSentence(s) ? MAXLEN_SENTENCE : MAXLEN);
 
+/** Kártya hosszkorlátja a JSON adatmodellben (docs/lists-json-specifikacio.md 3.2): mondatra 80, másra 20. */
+export const CARD_MAXLEN = 20;
+export const CARD_MAXLEN_SENTENCE = 80;
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/** A szöveg hossza graféma-klaszterekben (egy ZWJ-emoji, egy zászló, egy ékezetes betű: 1). */
+export function graphemeCount(s) {
+  let n = 0;
+  for (const _ of graphemes.segment(String(s))) n++;   // eslint-disable-line no-unused-vars
+  return n;
+}
+
+/**
+ * A kártya hossza és korlátja (3.2), grafémákban. A validátor és (PR4-től) az app is ezt használja.
+ * A jelölés zárójelei nélküli alakot kell kapnia (parseMarks utáni szöveg), mint ma a maxLenOf.
+ * @param {string} text
+ * @returns {{ length: number, max: number, ok: boolean }}
+ */
+export function cardLength(text) {
+  const length = graphemeCount(text);
+  const max = isSentence(text) ? CARD_MAXLEN_SENTENCE : CARD_MAXLEN;
+  return { length, max, ok: length <= max };
+}
+
 /** Listanév-kulcs: levágva, kis-/nagybetűre nem érzékenyen. */
 export const nameKey = (s) => String(s).normalize('NFC').trim().toLocaleLowerCase('hu');
 
