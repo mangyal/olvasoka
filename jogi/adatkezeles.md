@@ -16,7 +16,8 @@ A böngésző helyi tárolójában (localStorage) ezek vannak:
 
 - a gyakorlás adatai: melyik kártyát mikor és mennyi idő alatt olvasta a gyerek, kellett-e segítség;
 - a beállítások: kiválasztott csomagok, játékok, megjelenés;
-- hogy láttad-e már a bevezető túrát.
+- hogy láttad-e már a bevezető túrát;
+- hány napon és mikor gyakoroltatok ezen az eszközön (ebből csak csoportosított értékek kerülnek a névtelen statisztikába, lásd lent).
 
 Ezek az adatok nem kerülnek hozzám, és senki máshoz sem, ezért nem kérünk hozzájárulást a tárolásukhoz. A Haladás nézethez kellenek. Törölni a böngésző „Webhelyadatok törlése” funkciójával tudod. Ilyenkor a haladás is elvész, és másik eszközre sem költözik át magától.
 
@@ -36,7 +37,10 @@ Amikor megnyitod az oldalt, a böngésződ két szolgáltatóhoz fordul. Mindket
 - hányan nyitották meg az oldalt, milyen eszközről, melyik országból és városból;
 - hány kört játszottak, melyik játékkal, mely csomagokkal és megjelenési beállításokkal;
 - mely jutalomjátékot választották;
-- mennyi idő telik el a betöltéstől az első kör indításáig.
+- mennyi idő telik el a betöltéstől az első kör indításáig;
+- visszatérnek-e gyakorolni: hányadik gyakorlónap ez az eszközön, és mennyi idő telt el az előző óta.
+
+A program az eszközödön tárolja, hány napon és mikor gyakoroltatok. A névtelen statisztikába ebből csak csoportosított értékek kerülnek (például „2–3 nap”), azonosító és pontos dátum nem.
 
 A statisztikából nem derül ki, hogy ki a látogató, és nem látom benne, mit olvasott a gyerek. A látogatókat nem tudom azonosítani vagy követni. Az Umami az adatokat 6 hónapig őrzi meg.
 

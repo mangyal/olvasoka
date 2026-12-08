@@ -12,6 +12,7 @@
 //   - jutalomválasztó: nincs kiemelés, 600 ms bemenetzár, ← → / egér kiemel, Space/Enter/↑ indít,
 //     kattintás indít, ?jutalom= esetén kimarad (F-R14, ellenőrzés 36.)
 //   - panda-ugrálás (?jutalom=panda): nyilakkal a célig, ↑ nem ejt le, rossz irány leejt, koppintás
+//   - gyakorlónapok: a félbehagyott kör nem számít, újratöltés után sincs második gyakorlónap ugyanazon a napon
 //
 // Az elrendezést (képernyőméretek, panelek, pöttysor/sáv váltása) az e2e/layout.mjs teszteli; ez a
 // fájl a felhasználói folyamatokat.
@@ -405,6 +406,30 @@ test('Esc gyakorlásból a szülői nézetbe visz, a kijelölés megmarad', asyn
   assert.equal(await page.locator('#stage').isHidden(), true);
   assert.deepEqual(await pressed(), NAMES.map((n) => String(n === 'Szavak')));
   assert.equal(await page.locator('#startBtn').isEnabled(), true);
+});
+
+test('gyakorlónap: csak a végigment kör számít, újratöltés után sincs új nap (docs/visszateres-specifikacio.md)', async () => {
+  const days = () => page.evaluate(() => JSON.parse(localStorage.getItem('olvasoka-dev_gyakorlonapok') || 'null'));
+  // a számlálók már az első betöltéskor létrejönnek (a tesztben régi beállítás van, így ismeretlen előzmény)
+  assert.deepEqual(await days(), { v: 1, origin: 'unknown', firstDay: null, lastDay: null, dayCount: 0, lastDayRounds: 0 });
+  // félbehagyott kör: nem gyakorlónap
+  await startRound({ flash: 0, count: 2 });
+  await page.keyboard.press('Escape');
+  await page.locator('#admin').waitFor({ state: 'visible' });
+  assert.equal((await days()).dayCount, 0);
+  for (let k = 1; k <= 2; k++) {
+    if (k === 2) { await page.reload(); await page.locator('#listNav .nav-item').first().waitFor(); }
+    await startRound({ flash: 0, count: 2 });
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Space');
+    await toChooser();
+    await page.keyboard.press('Escape');
+    await page.locator('#admin').waitFor({ state: 'visible' });
+    const s = await days();
+    assert.equal(s.dayCount, 1, `${k}. kör után`);
+    assert.equal(s.lastDayRounds, k);
+    assert.equal(s.firstDay, null, 'ismeretlen előzménynél nincs első nap');
+  }
 });
 
 test('Esc a jutalomválasztóból játék nélkül a szülői nézetbe visz', async () => {

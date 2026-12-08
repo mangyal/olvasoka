@@ -1,6 +1,6 @@
 # Olvasóka: anonim használati statisztika (Umami)
 
-Verzió: 1.2 · 2026. november 18.
+Verzió: 1.3 · 2026. december 8.
 
 ## 1. Cél
 
@@ -26,6 +26,7 @@ Az oldalmegtekintést az Umami magától rögzíti, a jogi oldalakét (`/impress
 | `welcome-choice` | döntés az üdvözlő ablakban (első indítás, a bemutató előtt) | `choice` (`tour`: „Mutasd meg”, `skip`: „Kihagyom, kezdjük” vagy bezárás), `via` (`button` / `close`: Esc vagy a háttérre kattintás) |
 | `progress-open` | a Haladás nézet megnyílik | nincs |
 | `first-round` | a készüléken legelőször induló kör, a `round-start` előtt (docs/kartyacsomagok-specifikacio.md, 7.) | `sec` (egész másodperc az oldal betöltésétől az Indításig), `firstVisit` (ez az oldalbetöltés volt a készüléken az első), `welcome` (`tour` / `skip` / `none`: ebben a betöltésben nem jelent meg), `tour` (`done` / `skipped` / `none`, ebben a betöltésben), `game` (`read` / `find`) |
+| `practice-day` | készülékenként naponta legfeljebb egyszer, a nap első végigment köre (`round-end`, `completed: true`) előtt (docs/visszateres-specifikacio.md) | `cohort_week`, `day_n`, `days_since_first`, `gap`, `prev_day_rounds`, `game`, `origin`: mind sávos szöveg, dátum és azonosító nincs |
 
 A `first-round` két helyi jelzője a `<storageKey>_elsokor` kulcsban van (`seen`: az első betöltés ideje, `sent`: elment). Ha a készüléken már van Olvasóka adat (beállítás vagy haladás), amikor a jelzők még nincsenek, a `sent` küldés nélkül igazra áll. Tárolás nélkül nincs esemény. Elemzés: a `firstVisit: true` esetek mediánja; a 30 percnél hosszabbak a „később visszatért” csoport.
 
