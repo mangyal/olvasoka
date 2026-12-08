@@ -1,5 +1,5 @@
-// Szülői felület. A kártyacsomagok (a kódban: listák) csak olvashatók; forrásuk a Google táblázat,
-// tartalékként a repó lists.txt-je. Elrendezés: docs/kartyacsomagok-specifikacio.md.
+// Szülői felület. A kártyacsomagok (a kódban: listák) csak olvashatók; forrásuk a lists.json snapshot
+// (docs/lists-json-specifikacio.md). Elrendezés: docs/kartyacsomagok-specifikacio.md.
 
 import { GAPS, estimate, fmtNum, CARDS, LEVEL_LABELS, findEstimate, levelToDegree } from '../core/settings.js';
 import { distinctItems } from '../core/items.js';

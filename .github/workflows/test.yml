@@ -56,3 +56,5 @@ jobs:
       - run: node --test e2e/lists-data.mjs
         env:
           LISTS_JSON_FILE: test/fixtures/lists-json/app.json
+      # nincs Google-kérés, dev és prod környezetben (docs/lists-json-specifikacio.md 7a/1., 8.)
+      - run: node --test e2e/no-google.mjs
