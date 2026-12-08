@@ -60,6 +60,7 @@ const ASSETS = [
   'js/core/exposures.js',
   'js/core/find.js',
   'js/core/first-round.js',
+  'js/core/practice-days.js',
   'js/core/fit.js',
   'js/core/hop.js',
   'js/core/grid.js',
