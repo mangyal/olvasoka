@@ -14,8 +14,11 @@
 //   d: [[item, day, exposures, manual, dwell, covers, pauses, prevs, supported, fast, help, flashDwell, device?]],
 //                                                // dwell: olvasási idők 100 ms-os egységben (2340 ms → 23)
 //                                                // flashDwell: [idő, villantás] párok, mindkettő 100 ms-os egységben
-//   l: { [listaId]: [names, items, hash, firstSeen, lastSeen] }
+//   l: { [listaId]: [names, items, hash, firstSeen, lastSeen, packId?] }
 // }
+// packId (docs/lists-json-specifikacio.md 6.2): a csomag azonosítója a snapshotban; csak ha van. Hozzáadás a
+// pozíciós tömb végén, ezért a verzió marad 4: a régi kód a rekordot olvassa, a 6. elemet figyelmen kívül
+// hagyja, és mentéskor elhagyja (az új kód ilyenkor név szerint újrapárosít).
 // Eseménykódok: s show, n next, N next (idő járt le), p prev, P prev (szünetből), z pause, Z resume, b blur,
 // c<db> cover, u uncover, h hidden, v visible, e end, x exit.
 // Az 1., 2. és 3. verzió betöltéskor átalakul; a következő mentés már a 4. verziót írja. Az 1. és a 2. verzió
@@ -79,7 +82,8 @@ export function encode(root) {
       if (device !== root.deviceId) row.push(device);       // más eszközről átvett (2. fázis)
       return row;
     }),
-    l: Object.fromEntries(Object.entries(root.lists).map(([id, l]) => [id, [l.names, l.items, l.hash, l.firstSeen, l.lastSeen]])),
+    l: Object.fromEntries(Object.entries(root.lists).map(([id, l]) => [id,
+      typeof l.packId === 'string' ? [l.names, l.items, l.hash, l.firstSeen, l.lastSeen, l.packId] : [l.names, l.items, l.hash, l.firstSeen, l.lastSeen]])),
   };
 }
 
@@ -119,7 +123,9 @@ export function decode(s) {
         flashDwell: v2 ? [] : (x[11] || []).map(([ms, f]) => ({ ms: ms * DWELL, flashMs: f * DWELL })),
       };
     }),
-    lists: Object.fromEntries(Object.entries(s.l || {}).map(([id, l]) => [id, { names: l[0], items: l[1], hash: l[2], firstSeen: l[3], lastSeen: l[4] }])),
+    lists: Object.fromEntries(Object.entries(s.l || {}).map(([id, l]) => [id, {
+      names: l[0], items: l[1], hash: l[2], firstSeen: l[3], lastSeen: l[4], ...(typeof l[5] === 'string' && { packId: l[5] }),
+    }])),
   };
 }
 

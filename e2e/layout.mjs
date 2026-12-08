@@ -1,6 +1,6 @@
 // Elrendezés-teszt a szülői felületre és a játékképernyőre (design spec 10. elfogadási kritériumai).
-// Headless Chrome-mal, a repó helyi másolatán: saját statikus szerver, a Google táblázat letiltva,
-// így a listák mindig a repó lists.txt-jéből jönnek (a teszt nem függ a hálózattól).
+// Headless Chrome-mal, a repó helyi másolatán: saját statikus szerver; a lists.json a fixture snapshot
+// (test/fixtures/lists-json/app.json, a régi lists.txt tartalma), így a teszt nem függ a hálózattól.
 //
 // CI-ban a Tesztek workflow futtatja minden pushra és PR-ra. Helyben:
 //   npm ci && npx playwright install chromium && npm run layout
@@ -17,6 +17,7 @@ import { seedRoot, repoLists } from './haladas-seed.mjs';
 const ROOT = new URL('..', import.meta.url).pathname;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+const LISTS_FIXTURE = join(ROOT, 'test', 'fixtures', 'lists-json', 'app.json');
 const KEY = 'olvasoka-dev';         // localhoston a dev tárolási kulcs él (js/core/env.js)
 
 let server, base, browser;
@@ -24,7 +25,8 @@ before(async () => {
   server = createServer(async (req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
     try {
-      const body = await readFile(join(ROOT, path.endsWith('/') ? `${path}index.html` : path));
+      const file = path.endsWith('/lists.json') ? LISTS_FIXTURE : join(ROOT, path.endsWith('/') ? `${path}index.html` : path);
+      const body = await readFile(file);
       res.writeHead(200, { 'content-type': TYPES[extname(path)] || (path.endsWith('/') ? 'text/html' : 'application/octet-stream') });
       res.end(body);
     } catch { res.writeHead(404); res.end(); }
@@ -49,7 +51,6 @@ async function open(opts, state = {}, { font } = {}) {
   if (font) await ctx.addInitScript((f) => document.addEventListener('DOMContentLoaded', () => {
     const st = document.createElement('style'); st.textContent = `:root{--f-ui:${f}!important}`; document.head.append(st);
   }), font);
-  await ctx.route(/docs\.google\.com|googleusercontent\.com/, (r) => r.abort());
   await ctx.addInitScript(([k, s]) => {
     if (!sessionStorage.getItem('seeded')) { localStorage.setItem(k, JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); }
   }, [KEY, { v: 3, hideHelp: true, ...state }]);
@@ -1018,7 +1019,6 @@ const MANY = (() => { const { items } = repoLists(); return { fluent: items.slic
 
 async function openProgress(opts, hash = '#haladas', seed = seedRoot(SEED)) {
   const ctx = await browser.newContext({ serviceWorkers: 'block', ...opts });
-  await ctx.route(/docs\.google\.com|googleusercontent\.com/, (r) => r.abort());
   await ctx.addInitScript(([k, s, pk, p]) => {
     if (!sessionStorage.getItem('seeded')) {
       localStorage.setItem(k, JSON.stringify(s)); localStorage.setItem(pk, JSON.stringify(p)); sessionStorage.setItem('seeded', '1');

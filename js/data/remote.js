@@ -1,7 +1,8 @@
-// A listák letöltése (spec 3.2). `no-cache`: a böngésző mindig rákérdez, így a friss változat jön.
-// A forrásválasztás és a tartalékra váltás a core/source.js-ben van; ez a modul csak letölt.
+// A kártyacsomagok (lists.json, docs/lists-json-specifikacio.md 6.1) és a konfigurációk letöltése.
+// `no-cache`: a böngésző mindig rákérdez, így a friss változat jön. A Google-től semmit nem kér: a csomagok
+// a saját tárhelyről jönnek (a deploy illeszti be a snapshotot); nincs tartalék a táblázatra vagy a lists.txt-re.
 
-import { loadLists, TXT_URL } from '../core/source.js';
+import { LISTS_JSON, readSnapshot, snapshotLists } from '../core/snapshot.js';
 import { validateConfig, compileConfig } from '../core/grid.js';
 import { validate as validateProgress } from '../core/haladas-config.js';
 import { validateSounds, compileSounds } from '../core/hangok.js';
@@ -9,8 +10,8 @@ import { validateSounds, compileSounds } from '../core/hangok.js';
 export const PAIRS_URL = 'parok.json';
 export const PROGRESS_URL = 'haladas.json';
 export const SOUNDS_URL = 'hangok.json';
-const label = (url) => (url === TXT_URL ? 'A lists.txt' : url === PAIRS_URL ? 'A parok.json' : url === PROGRESS_URL ? 'A haladas.json'
-  : url === SOUNDS_URL ? 'A hangok.json' : 'A táblázat');
+const label = (url) => (url === LISTS_JSON ? 'A kártyacsomagok fájlja' : url === PAIRS_URL ? 'A parok.json' : url === PROGRESS_URL ? 'A haladas.json'
+  : url === SOUNDS_URL ? 'A hangok.json' : url);
 
 /** Egy cím letöltése időkorláttal; hibánál a felhasználónak szóló üzenettel dob. */
 export async function get(url, timeoutMs = 8000) {
@@ -29,7 +30,16 @@ export async function get(url, timeoutMs = 8000) {
   }
 }
 
-export const fetchLists = () => loadLists((url) => get(url));
+/**
+ * A kártyacsomagok: a lists.json letöltve és értelmezve. Hibás JSON vagy ismeretlen séma-verzió esetén a
+ * felhasználónak szóló üzenettel dob (a hívó a legutóbb letöltött példányt mutatja, F-L9).
+ * @returns {Promise<ReturnType<typeof snapshotLists> & { snapshot: import('../core/snapshot.js').Snapshot, text: string }>}
+ */
+export async function fetchLists() {
+  const { text } = await get(LISTS_JSON);
+  const snapshot = readSnapshot(text);
+  return { ...snapshotLists(snapshot), snapshot, text };
+}
 
 /** Egy JSON konfiguráció letöltve és ellenőrizve; hibánál a felhasználónak szóló üzenettel dob.
  *  @param {(cfg: any) => string[]} validate  a talált hibák (üres: rendben) */

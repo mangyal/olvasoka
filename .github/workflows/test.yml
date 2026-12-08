@@ -24,7 +24,7 @@ jobs:
       - run: npm run typecheck
 
   # Elrendezés-teszt headless Chrome-mal (e2e/layout.mjs): a design spec elfogadási kritériumai
-  # desktopon, tableten és mobilon. Hálózat nélkül fut: a listák a repó lists.txt-jéből jönnek.
+  # desktopon, tableten és mobilon. Hálózat nélkül fut: a csomagok a tesztek mintasnapshotjából jönnek.
   layout:
     runs-on: ubuntu-latest
     steps:
@@ -39,7 +39,7 @@ jobs:
       - run: npm run layout
 
   # Funkcionális E2E headless Chrome-mal (e2e/app.mjs): listák kiválasztása, időzítő, kör, léptetés, Esc.
-  # Hálózat nélkül fut: a Google táblázat kérését fix CSV válaszolja meg.
+  # Hálózat nélkül fut: a lists.json kérését fix snapshot válaszolja meg.
   e2e:
     runs-on: ubuntu-latest
     steps:
@@ -52,3 +52,9 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+      # az import adat-füsttesztje (docs/lists-json-specifikacio.md 12.) a tesztek mintasnapshotjával
+      - run: node --test e2e/lists-data.mjs
+        env:
+          LISTS_JSON_FILE: test/fixtures/lists-json/app.json
+      # nincs Google-kérés, dev és prod környezetben (docs/lists-json-specifikacio.md 7a/1., 8.)
+      - run: node --test e2e/no-google.mjs

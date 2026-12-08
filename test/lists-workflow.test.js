@@ -303,9 +303,9 @@ function fakeTree({ capable }) {
   const d = tmp();
   mkdirSync(join(d, 'js'), { recursive: true });
   cpSync(join(ROOT, 'js', 'core'), join(d, 'js', 'core'), { recursive: true });
-  if (capable && !/export const LISTS_JSON\b/.test(readFileSync(join(d, 'js/core/snapshot.js'), 'utf8'))) {
-    writeFileSync(join(d, 'js/core/snapshot.js'), `${readFileSync(join(d, 'js/core/snapshot.js'), 'utf8')}\nexport const LISTS_JSON = 'lists.json';\n`);
-  }
+  const f = join(d, 'js/core/snapshot.js');
+  const src = readFileSync(f, 'utf8').replace(/^export const LISTS_JSON = .*$/m, '');   // PR4 előtti állapot
+  writeFileSync(f, capable ? `${src}\nexport const LISTS_JSON = 'lists.json';\n` : src);
   return d;
 }
 

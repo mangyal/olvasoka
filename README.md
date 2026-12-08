@@ -11,51 +11,33 @@ Nincs hang, nincs pontozás; a kiejtést a mellette ülő szülő figyeli.
 
 ## Listák szerkesztése
 
-A listák egy [Google táblázatban](https://docs.google.com/spreadsheets/d/1j87SRjs4ZvyEJmModdTuNwPdyzgkwzx34yarw3qdCEM/edit) vannak:
-minden oszlop egy lista, az első sorban a lista neve, alatta cellánként a tételek. A táblázat
-„Közzététel az interneten” CSV-ként van publikálva; a változás kb. 5 percen belül látszik az oldalon
-(**Frissítés** gomb vagy újratöltés).
+A kártyacsomagok az „Olvasóka - master sheet” Google táblázatban vannak, két fülön
+([docs/lists-json-specifikacio.md](docs/lists-json-specifikacio.md)):
 
-A második sorba igaz/hamis érték (pl. jelölőnégyzet) kerülhet: az igaz listák lesznek kijelölve annál, aki
-még nem választott listát (pl. linkként kapta a programot). Ha a második sorban más áll, az rendes tétel.
+- **Kártyák** (`Lists`): oszloponként egy csomag. Az első sorban a csomag **azonosítója** (pl. `jatekhaz-p59-62`),
+  alatta cellánként egy kártya. Az oszlopok sorrendje = a csomagok sorrendje az appban.
+- **packs** (`Metadata`): csomagonként egy sor: `id`, `name` (a megjelenő név, nem kell egyedinek lennie),
+  `stage` (`draft`, `dev` vagy `prod`), `default` (alapból kijelölt), `newLetters`, `description`.
 
-Ha a táblázat nem érhető el, a program a repó [`lists.txt`](lists.txt) fájlját használja tartalékként, és a
-listák alatt halványan jelzi: „Tartalékcsomagok láthatók (a táblázat nem elérhető)”. A `lists.txt` nem frissül magától a táblázatból.
+Az app a táblázatot nem olvassa: a változás az **import** után kerül a dev oldalra, és az **élesítés** után
+élesbe (lásd lent: *Kártyacsomagok: import, élesítés, visszaállítás*). Az import minden hibát cellával listáz,
+és hiba esetén semmit nem ír.
 
-### A `lists.txt` (tartalék)
+A kártyák szabályai:
 
-A GitHubon a fájlt megnyitva a ceruza ikonnal szerkeszthető (mobilon is), majd *Commit changes*.
-
-```
-# Magánhangzók
-a
-á
-e
-
-# Szótagok
-ma
-me
-ke-fe
-```
-
-- A `#`-tel kezdődő sor egy új lista neve, alatta soronként egy tétel. Az üres sorok nem számítanak.
-- A tételek pontosan úgy jelennek meg, ahogy le vannak írva (kis- és nagybetű is).
+- A kártyák pontosan úgy jelennek meg, ahogy le vannak írva (kis- és nagybetű is).
 - Nagybetű jelölése: a szó első betűje kapcsos zárójelbe kerül, kisbetűvel: `{m}i-ki`, `{sz}é-ke`,
   mondatban több is: `{l}a-li {m}a-mi.`. A program ettől nem írja nagybetűvel, csak a Megjelenés beállítása
-  szerint körvonalasan mutatja; a `{m}i-ki` és a `mi-ki` ugyanaz a tétel. Szó közepén (`mi-{k}i`) és
-  nagybetűvel (`{M}i-ki`) nem jelölhető, az ilyen tétel figyelmeztetéssel kimarad.
-- Egy tétel legfeljebb 20 karakter, mondat 40. Egy cella (a `lists.txt`-ben egy sor) egy kártya: a vessző
-  nem választ el, a tétel része. Az `a, á, e` ezért egy kártya; három kártyához három cella kell.
+  szerint körvonalasan mutatja; a `{m}i-ki` és a `mi-ki` ugyanaz a kártya. Szó közepén (`mi-{k}i`) és
+  nagybetűvel (`{M}i-ki`) nem jelölhető: az import hibát jelez.
+- Egy kártya legfeljebb 20 betű (graféma), mondat 80. Egy cella egy kártya: a vessző nem választ el, a kártya
+  része. Az `a, á, e` ezért egy kártya; három kártyához három cella kell. Két kártya között nem lehet üres cella.
 - Ami több szóból áll, az mondat (`a ló húz.`). A mondatban lehet vessző (`{k}a-ti, hív a pa-pa.`). A mondatok a
   szavak után, külön jönnek; takarásnál szavanként takarhatók; a Keresd meg!-ben nem szerepelnek.
-- A listanevek egyediek (kis-/nagybetűtől függetlenül).
-
-- Ha egy tétel többször szerepel (pl. egy oldal végi ismétlő sor), a program a Felolvasásban annyiszor
+- Ha egy kártya többször szerepel (pl. egy oldal végi ismétlő sor), a program a Felolvasásban annyiszor
   nagyobb eséllyel hozza, ahányszor le van írva. A felületen és a Keresd meg! kártyáin egyszer látszik.
 
-**Ha valami nem stimmel** (túl hosszú tétel, sor a lista neve előtt, üres vagy ismétlődő listanév),
-a commit után a GitHub *Actions* fülén piros ✕ jelenik meg, és a GitHub e-mailben elküldi, melyik
-sorral van baj. Az oldal közben működik: a hibás részt kihagyja, a többit használja.
+A régi [`lists.txt`](lists.txt) és a régi két táblázat a takarításig (PR6) megmarad, de az app már nem használja.
 
 A teszt néhány konkrét tételt is keres a listákban (`test/core.test.js`, `SAMPLES`). Ha egy listát
 szándékosan átnevezel vagy kiveszel belőle egy ilyen tételt, ott is írd át.
@@ -139,7 +121,7 @@ Statikus oldal, build lépés és függőségek nélkül; natív ES modulok.
 index.html          markup
 impresszum/, adatkezeles/  a jogi oldalak (a szöveg a jogi/*.md-ből, docs/jogi-szovegek-specifikacio.md)
 jogi/               a jogi szövegek Markdownban (README: Jogi szövegek szerkesztése)
-lists.txt           a listák
+lists.txt           a régi listák (az app nem használja; takarítás: PR6)
 parok.json          Keresd meg!: hasonló betűpárok, költségek, nehézségi görbe (docs/keresd-meg-heurisztika.md)
 hangok.json         betűszínezés: magánhangzók, zöngés és zöngétlen mássalhangzók (docs/megjelenes-specifikacio.md SZ-3)
 haladas.json        Haladás: a szűrés és a csoportok küszöbei (docs/haladas-specifikacio.md, 7.)
@@ -150,14 +132,16 @@ js/core/            tiszta, DOM-mentes logika (Node-ban tesztelve)
   sequence.js         a Felolvasás köre: súlyozott húzás, csoportonkénti sorrend, szomszédsági szabály
   round.js            a gyakorlókör állapotgépe (időzítés, szünet, navigáció)
   items.js            tételek tisztítása
-  lists.js            a lists.txt és a táblázat értelmezése
+  snapshot.js         a lists.json olvasása és csomagjai (sorrend, azonosság, jelölés, hosszkorlát)
+  lists-json.js       a táblázat validálása és a snapshot generálása (import, élesítés)
+  lists.js            a régi lists.txt és táblázat értelmezése (PR6-ig)
   marks.js            nagybetű-jelölés a listában ({m}i-ki): leválasztás és ellenőrzés
   hangok.js           betűszínezés: a hangok.json ellenőrzése, betűk és megjelenítési darabok
   look.js             Megjelenés: a Minta tételei és a telefonos összegzés
   type-filter.js      tételszűrő: típusok, chipek állapota, szűrés
   csv.js              CSV-olvasó
   markdown.js         a jogi oldalak kis Markdown-értelmezője (biztonságos HTML)
-  source.js           forrás: táblázat, tartalékként lists.txt
+  source.js           régi forrás: táblázat, tartalékként lists.txt (az app nem használja; PR6-ig)
   tour.js             Első lépések: megjelenítési feltétel, célelem, szövegek, a buborék helye
   selection.js        listák kijelölése
   drift.js            a jutalom lufijainak mozgása
@@ -200,6 +184,7 @@ npm run lint                # ESLint (eslint.config.js)
 npm run typecheck           # típusellenőrzés: új típushiba nem kerülhet be (tsconfig.json, typecheck-baseline.json)
 npx playwright install chromium   # egyszer, az e2e tesztek böngészője
 npm run layout              # elrendezés-teszt headless Chrome-mal (e2e/layout.mjs)
+cp test/fixtures/lists-json/app.json lists.json   # egyszer: a csomagok helyi mintája (nincs a repóban)
 python3 -m http.server      # helyi futtatás: http://localhost:8000
 ```
 
@@ -212,7 +197,9 @@ külön PR-ban: `npm i -D -E playwright@<verzió>`, és a tesztek zöldek legyen
 `npm run typecheck -- --update`.
 
 Az oldal csak HTTP-n keresztül fut: fájlként (dupla kattintással) megnyitva a böngésző nem tölti be
-a modulokat és a `lists.txt`-t. A tesztek minden pushnál GitHub Actionsben is lefutnak.
+a modulokat. A csomagok a `lists.json`-ból jönnek, ami nincs a repóban (a kiadás illeszti be): helyi
+futtatáshoz másold a tesztek mintáját: `cp test/fixtures/lists-json/app.json lists.json` (a `.gitignore`
+miatt nem kerül commitba). A tesztek minden pushnál GitHub Actionsben is lefutnak.
 
 ## Környezetek és kiadás
 

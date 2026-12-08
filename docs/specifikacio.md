@@ -1,6 +1,6 @@
 # Olvasóka – Specifikáció
 
-Verzió: **2.16** · Nyelv: magyar (UI és tartalom) · Célplatform: statikus weboldal GitHub Pagesen
+Verzió: **2.18** · Nyelv: magyar (UI és tartalom) · Célplatform: statikus weboldal GitHub Pagesen
 
 > **Megjegyzés (2026-11-26):** a felületen a „tétel” szó helyett mindenhol „kártya” áll ([kartya-szo-specifikacio.md](kartya-szo-specifikacio.md)). Ez a dokumentum a régi szót használja; a benne idézett felületi szövegekben „tétel” helyett „kártya” értendő, helyes ragozással (pl. „Egy kártyáról csak akkor…”, „Megy: 5 kártya”). A kódbeli nevek és a tárolt adat nem változott.
 
@@ -48,6 +48,19 @@ bontott változatot írja le. Ahol egy pont az 1.2-höz képest változott, a 0.
 | 5 | Koppintás | Érintőképernyőn a gyakorlónézetben bárhová koppintva a következő tétel jön. | F-P16 |
 | 6 | Jutalom | A lufik felszállnak, egy oldalt álló hőlégfúvó szele sodorja őket; kimenve alul visszajönnek. | F-R8–F-R11, U-R1 |
 | 7 | PWA | Telepíthető, offline is induló alkalmazás lufi ikonnal; Arimo a repóból; képernyőzár gyakorlás alatt; a súgó a telepítést is említi. | N2, N8, N9, F-F2, U-A7a |
+
+### 2.18 (a 2.17-hez képest)
+
+A kártyacsomagok JSON adatmodellje: [lists-json-specifikacio.md](lists-json-specifikacio.md) (6. pont).
+
+| # | Terület | Változás | Érintett pontok |
+|---|---|---|---|
+| 1 | Csomagok forrása | Az app a saját tárhelyről tölti a `lists.json` snapshotot (a deploy illeszti be). Futás közben nem kér semmit a Google-től; nincs tartalék a táblázatra vagy a `lists.txt`-re. | 3.1, 3.1a, F-L8, F-L9 |
+| 2 | Sorrend | A csomagok a táblázat oszlopsorrendjében jelennek meg; a névsor megszűnt. | F-L2 |
+| 3 | Azonosság | A csomag azonossága az `id`, a név nem egyedi. A kijelölés id szerint tárolódik; a régi, név szerinti kijelölés egyszer átalakul. | F-L3, F-S3 |
+| 4 | Alapból kijelölt | A `packs` fül `default` oszlopa adja (a 2. sori jelölő megszűnt). | F-L1d |
+| 5 | Tartalék jelzése | Megszűnt. | F-L13 |
+| 6 | Hosszkorlát | Grafémában: mondatra 80, másra 20 (a validátorral közös függvény). | F-L5 |
 
 ### 2.17 (a 2.16-hoz képest)
 
@@ -226,7 +239,15 @@ A `covered` a látható tétel szótagjainak takarási állapota (F-P21).
 
 ## 3. Listák és beállítások
 
-### 3.1 A `lists.txt` (tartalék)
+### 3.0 A kártyacsomagok forrása (2.18)
+A csomagok a `lists.json` snapshotból jönnek ([lists-json-specifikacio.md](lists-json-specifikacio.md)): a Google
+táblázatot csak a GitHub Actions olvassa (import), az app a saját tárhelyről tölti a snapshotot. A csomagok a
+snapshot (= a táblázat oszlop-) sorrendjében jelennek meg, az azonosságuk az `id`; a kártyák tisztítását,
+jelölését és hosszkorlátját az import validálja, az app ugyanazokkal a függvényekkel értelmezi. A lenti
+3.1 és 3.1a pont a régi forrásokat írja le (a takarításig, PR6, a kódban maradnak, de az app nem használja őket);
+ahol a 2.18 felülírja, ott jelölve.
+
+### 3.1 A `lists.txt` (régi tartalék; 2.18 óta nem használt)
 - **F-L1** A listák a repó gyökerében lévő `lists.txt`-ben vannak, sima szövegként (UTF-8):
   ```
   # Magánhangzók
@@ -239,9 +260,9 @@ A `covered` a látható tétel szótagjainak takarási állapota (F-P21).
   ```
   A `#`-tel kezdődő sor új lista neve, alatta soronként egy tétel. Az üres sorok nem számítanak.
   *(2.17)* A vessző nem választ el, a tétel része (F-L1g).
-- **F-L2** A listák névsorban jelennek meg: magyar ábécérend, a számok számként (2. oldal < 10. oldal). A fájlbeli sorrend nem számít.
-- **F-L3** A listanév **egyedi** (levágva, kis-/nagybetűre nem érzékenyen). A második azonos nevű lista
-  kimarad, a szülői felület figyelmeztet a sorszámmal.
+- **F-L2** *(2.18)* A csomagok a snapshot sorrendjében (= a táblázat oszlopsorrendjében) jelennek meg; az app nem rendez. *(Korábban: névsor.)*
+- **F-L3** *(2.18)* A csomag azonossága az `id`; a név **nem kell egyedi legyen**, az azonos nevű csomagok mind
+  megjelennek. *(Korábban: a név egyedi, a második azonos nevű lista kimaradt.)*
 - **F-L4** Üres név (`#` magában) esetén a lista a tételeivel együtt kimarad; az első fejléc előtti sorok
   kimaradnak. Mindkettőről figyelmeztetés a sorszámmal. Tétel nélküli lista érvényes, üresként jelenik meg.
 - **F-L5** Tételek tisztítása, ebben a sorrendben:
@@ -253,6 +274,8 @@ A `covered` a látható tétel szótagjainak takarási állapota (F-P21).
   2a. *(2.16)* A belső többszörös szóköz (a nem törő is) egy szóközzé vonva (M-6).
   5. Max. 20 karakter (kódpontban), mondatra (2.16, M-5) 40. A hosszabb kimarad, a szülői felület megnevezi
      a sorszámmal és a vonatkozó korláttal (`25/20`, `41/40`).
+     *(2.18)* A snapshot kártyáinál grafémában (egy emoji vagy ékezetes betű 1): mondatra 80, másra 20; az import
+     és az app ugyanazzal a függvénnyel számol (lists-json-specifikacio.md 3.2).
 
   *(2.16)* **Mondat** az a tétel, amelyben (levágás után) szóköz van (M-1). *(2.17)* A mondatban lehet vessző
   (`{k}a-ti, hív a pa-pa.`), mert a vessző nem bont tételt (F-L1g).
@@ -264,7 +287,7 @@ A `covered` a látható tétel szótagjainak takarási állapota (F-P21).
 - **F-L7** A fájl nem lehet úgy hibás, hogy semmi ne jelenjen meg: a program mindig a helyes részeket
   használja, a többiről figyelmeztet.
 
-### 3.1a A Google táblázat (elsődleges forrás)
+### 3.1a A Google táblázat (2.18 óta az import forrása, az app nem olvassa)
 - **F-L1a** A listák egy „Közzététel az interneten” CSV-ként publikált Google táblázat első fülén vannak:
   minden oszlop egy lista, az **első sor a lista neve**, alatta cellánként a tételek.
   ```
@@ -293,7 +316,9 @@ A `covered` a látható tétel szótagjainak takarási állapota (F-P21).
   | TRUE      | FALSE | TRUE      |
   | fa        | á     | pá-va     |
   ```
-  Az alapból kijelölt listák akkor számítanak, amíg a szülő nem választott listát (nincs mentett `lastLists`,
+  *(2.18)* Az alapból kijelölt csomagokat a `packs` fül `default` oszlopa adja (a snapshotban `default: true`);
+  a második sori jelölő megszűnt. A többi szabály változatlan.
+  Az alapból kijelölt listák akkor számítanak, amíg a szülő nem választott listát (nincs mentett `lastPacks`,
   és a mentett tételforrás sem „Összes lista”, F-S3): ilyenkor a kijelölés mindig a táblázat aktuális jelölőit követi, és nem mentődik.
   Amint a szülő listát vagy tételforrást választ, az övé marad (U-A2). Ha egy lista sincs bejelölve, az első
   lista lesz kijelölve, mint eddig; ha mind, az „Összes lista”. A `lists.txt`-ben nincs jelölő.
@@ -301,8 +326,10 @@ A `covered` a látható tétel szótagjainak takarási állapota (F-P21).
   (`js/core/source.js`).
 
 ### 3.2 Betöltés és gyorsítótár
-- **F-L8** Induláskor a program azonnal megjeleníti a legutóbb letöltött listákat (ha vannak), és a háttérben
-  letölti a listákat `cache: 'no-cache'`-sel, forrásonként 8 mp-es időkorláttal. A sorrend:
+- **F-L8** *(2.18)* Induláskor a program azonnal megjeleníti a legutóbb letöltött csomagokat (ha vannak), és a
+  háttérben letölti a `lists.json`-t `cache: 'no-cache'`-sel, 8 mp-es időkorláttal. Hibás JSON vagy ismeretlen
+  `schemaVersion` betöltési hiba (F-L9). Sikeres letöltés után a snapshot a helyi tárolóba kerül (`listsCache`).
+  *(Korábban, a 2.17-ig:)* a háttérben letölti a listákat, forrásonként 8 mp-es időkorláttal. A sorrend:
   1. a Google táblázat;
   2. ha az nem érhető el (hálózat, HTTP-hiba, időtúllépés), nem CSV-t ad (pl. nincs közzétéve, bejelentkező
      oldal), vagy nincs benne egyetlen lista sem → a repó `lists.txt`-je;
@@ -311,7 +338,7 @@ A `covered` a látható tétel szótagjainak takarási állapota (F-P21).
   Sikeres letöltés után a listák frissülnek, és az új változat a forrásával együtt a helyi tárolóba kerül.
   A táblázat részleges hibái (egy-egy rossz cella) nem okoznak tartalékra váltást: a jó részek látszanak,
   a többiről figyelmeztetés (F-L7).
-- **F-L9** Ha egyik forrásból sem sikerül a letöltés:
+- **F-L9** Ha a letöltés nem sikerül:
   - van korábbi változat → az látszik, mellette figyelmeztetés a hibával és azzal, hogy a legutóbbi listák látszanak;
   - nincs korábbi változat → üres állapot a hibaüzenettel; az „Indítás” inaktív.
 - **F-L10** A „Frissítés” gomb újra letölti a listákat (F-L8 sorrendben). Mellette: „Frissítve: 20:49”, illetve
@@ -320,7 +347,7 @@ A `covered` a látható tétel szótagjainak takarási állapota (F-P21).
   Google kezeli); a változás kb. 5 percen belül jön le. A tartalék `lists.txt`-t a szülő kézzel szerkeszti a GitHubon,
   ehhez az alkalmazásban nincs link.
 - **F-L12** *(2.5-ben megszűnt: a forrás-kapcsoló.)*
-- **F-L13 Tartalék jelzése:** ha a látható listák a `lists.txt`-ből jöttek, a listák alatt,
+- **F-L13** *(2.18-ban megszűnt: nincs tartalék, így tartalék-jelzés sincs.)* Korábban: ha a látható listák a `lists.txt`-ből jöttek, a listák alatt,
   a forrássor alatt halvány, összecsukott „Tartalék lista: lists.txt” sor; lenyitva a táblázat hibájának
   oka. Nem figyelmeztető sáv, és a gyerek nézetében semmi nem jelzi.
 
@@ -372,16 +399,17 @@ A `covered` a látható tétel szótagjainak takarási állapota (F-P21).
   jönnek a játékban. Bekapcsolva ez a sorrend felborul.” A Keresd meg! beállításai között nem jelenik meg.
 
 ### 3.4 Helyi tárolás
-- **F-S3** A beállítások, a legutóbb kijelölt listák neve és a legutóbb letöltött `lists.txt` szövege a
+- **F-S3** A beállítások, a legutóbb kijelölt csomagok azonosítója és a legutóbb letöltött `lists.json` a
   `localStorage`-ban, `olvasoka` kulcs alatt (a dev környezetben `olvasoka-dev`, N10):
   ```json
   { "v": 4, "mode": "read", "settings": { "flashMs": 10000, "gapMs": 0, "count": 10, "source": "list", "mixed": false },
     "find": { "cards": 4, "tasks": 10, "level": 1 },
-    "lastLists": ["44. oldal", "45. oldal"], "hideHelp": false,
-    "cache": { "text": "45. oldal,Á-A-E\nfa,á\n…", "fetchedAt": 1794080000000, "kind": "sheet" } }
+    "lastPacks": ["jatekhaz-p44", "jatekhaz-p45"], "hideHelp": false,
+    "listsCache": { "schemaVersion": 1, "generatedAt": "2026-12-08T09:00:00Z", "fetchedAt": 1794080000000, "text": "{…}" } }
   ```
-  A `cache.kind` a szöveg forrása (`sheet` vagy `txt`); a `kind` nélküli régi cache `lists.txt`.
-  A v2 állapot `lastList` neve betöltéskor a `lastLists` egyetlen eleme lesz.
+  *(2.18)* A régi állapot a csomagok nevét tárolta (`lastLists`, a v2-ben `lastList`); ezek az első betöltéskor
+  egyszer azonosítóra alakulnak (név szerint; azonos nevűeknél az első). A régi `cache` mezőt (táblázat CSV vagy
+  `lists.txt`) az új verzió nem olvassa és nem írja.
   A `mode` a kiválasztott játék (`read` | `find`); betöltéskor megmarad. Ha a `parok.json` nem használható
   (F-K18), a Keresd meg! fül inaktív és a Felolvasás nyílik, a tárolt `mode` viszont nem íródik felül, így
   a következő betöltés újra próbálja. A v3 állapot `mode` nélkül `read` lesz.

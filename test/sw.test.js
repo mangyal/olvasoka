@@ -143,3 +143,9 @@ test('sw: a lists.txt-t és a külső címeket nem kezeli', async () => {
   assert.equal(await sw.request('lists.txt'), null);
   assert.equal(await sw.request('https://docs.google.com/x'), null);
 });
+
+test('sw (lists-json 6.1): a lists.json-t sem kezeli (offline állapotát a program maga jelzi)', async () => {
+  const sw = loadSw(() => ({ body: 'x' }));
+  assert.equal(await sw.request('lists.json'), null);
+  assert.equal(await sw.request('lists.json?x=1'), null);
+});

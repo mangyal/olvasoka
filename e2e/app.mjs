@@ -1,7 +1,7 @@
 // Funkcionális E2E a helyben kiszolgált programon (headless Chromium). A test workflow minden
 // push-ra és PR-re futtatja; ha bukik, a PR nem olvasztható be. Helyben: npm run e2e
 //
-// Determinisztikus: a Google táblázat kérését a teszt fix CSV-vel válaszolja meg (FIXTURE), a service
+// Determinisztikus: a lists.json kérését a teszt fix snapshottal válaszolja meg (FIXTURE), a service
 // worker ki van kapcsolva, a súgó nem ugrik fel. Ellenőrzi:
 //   - kártyacsomagok kiválasztása: kattintás vált, végighúzás, Shift-tartomány, Összes csomag → a tételek frissülnek
 //   - felvillanási idő: 0 (kézi), 25 mp és köztes érték; a kijelzés, a becslés és a megmaradás
@@ -26,18 +26,34 @@ import { chromium } from 'playwright';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-// három lista; az „a” két listában is szerepel (a „különböző tétel” számláláshoz)
+// három csomag; az „a” kettőben is szerepel (a „különböző tétel” számláláshoz). A sorrend szándékosan nem
+// névsor: a program a snapshot (= a táblázat oszlop-) sorrendjében mutatja (docs/lists-json-specifikacio.md 6.1).
 const LISTS = {
   'Betűk': ['a', 'e', 'i', 'o', 'u'],
   'Szótagok': ['ma', 'me', 'mi', 'mo', 'mu', 'a'],
   'Szavak': ['alma', 'körte', 'szilva'],
 };
-const NAMES = Object.keys(LISTS).sort((a, b) => a.localeCompare(b, 'hu')); // a program névsorban mutatja
-const FIXTURE = (() => {
-  const cols = Object.entries(LISTS).map(([n, items]) => [n, ...items]);
-  const h = Math.max(...cols.map((c) => c.length));
-  return Array.from({ length: h }, (_, r) => cols.map((c) => c[r] ?? '').join(',')).join('\r\n');
-})();
+const NAMES = Object.keys(LISTS);
+/**
+ * Snapshot (lists.json) a csomagokból: [név, kártyák, default?, id?]. Az id alapból a sorszám (p1, p2, …).
+ * @param {[string, string[], boolean?, string?][]} packs
+ */
+const snapshot = (packs) => JSON.stringify({
+  schemaVersion: 1, environment: 'dev', generatedAt: '2026-12-08T12:00:00Z', sourceGeneratedAt: null,
+  packs: packs.map(([name, cards, def = false, id], i) => ({ id: id ?? `p${i + 1}`, name, stage: 'prod', default: def, newLetters: [], description: null, cards })),
+});
+// alapból az első csomag kijelölt (a régi, jelölő nélküli táblázatnál is az első jelölődött ki)
+const FIXTURE = snapshot(Object.entries(LISTS).map(([n, items], i) => [n, items, i === 0]));
+/**
+ * A régi, táblázat alakú tesztadat (első sor: csomagnév, alatta cellánként egy kártya) snapshotként, az
+ * oszlopok sorrendjében; az első csomag a default (a régi, jelölő nélküli táblázatnál is az jelölődött ki).
+ */
+const fromCsv = (csv) => {
+  const rows = csv.split(/\r?\n/).map((r) => r.split(','));
+  return snapshot(rows[0].map((name, c) => [name, rows.slice(1).map((r) => r[c] ?? '').filter(Boolean), c === 0]));
+};
+/** A lists.json válasza ebben a kontextusban (a később felvett útvonal nyer). */
+const serve = (body, c = ctx) => c.route('**/lists.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body }));
 const union = (names) => [...new Set(names.flatMap((n) => LISTS[n]))];
 
 /* ---------- statikus szerver a repó gyökeréből ---------- */
@@ -75,7 +91,7 @@ beforeEach(async () => {
       localStorage.setItem('olvasoka-dev', JSON.stringify({ v: 3, hideHelp: true }));
     }
   });
-  await ctx.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: FIXTURE }));
+  await serve(FIXTURE);
   page = await ctx.newPage();
   await page.goto(base);
   await page.locator('#listNav .nav-item').first().waitFor();
@@ -181,7 +197,7 @@ test('csomag: az utolsó is kivehető: üres állapot, az Indítás tiltva, Egyi
 });
 
 test('csomag: üresen mentett kijelölés újratöltéskor a táblázat jelölőit kapja (döntés 2026-11-18)', async () => {
-  await ctx.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: 'Betűk,Szótagok,Szavak\r\nFALSE,TRUE,FALSE\r\na,ma,alma' }));
+  await serve(snapshot([['Betűk', ['a']], ['Szótagok', ['ma'], true], ['Szavak', ['alma']]]));
   await page.reload();
   await page.locator('#listNav .nav-item[aria-checked="true"]').first().waitFor();
   await page.locator('#navNone').click();
@@ -192,7 +208,7 @@ test('csomag: üresen mentett kijelölés újratöltéskor a táblázat jelölő
   assert.deepEqual(await pressed(), ['false', 'false', 'false']);
   await page.reload();
   await page.locator('#listNav .nav-item[aria-checked="true"]').first().waitFor();
-  assert.deepEqual(await pressed(), ['false', 'false', 'true'], 'Betűk, Szavak, Szótagok: a jelölő a Szótagokon');
+  assert.deepEqual(await pressed(), ['false', 'true', 'false'], 'Betűk, Szótagok, Szavak: a default a Szótagokon');
 });
 
 test('csomag: egérrel végighúzva több csomagot jelöl ki, majd vesz ki (3.1)', async () => {
@@ -221,15 +237,15 @@ test('csomag: Shift + kattintás tartomány az előző kattintott sortól, a kat
   assert.deepEqual(await pressed(), ['false', 'false', 'true']);
 });
 
-test('csomag: a táblázat második sorának jelölője adja az induló kijelölést, amíg a szülő nem választ (F-L1d)', async () => {
-  const sheet = (flags) => 'Betűk,Szótagok,Szavak\r\n' + flags + '\r\na,ma,alma\r\ne,me,körte';
-  await ctx.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: sheet('FALSE,TRUE,TRUE') }));
+test('csomag: a default csomagok adják az induló kijelölést, amíg a szülő nem választ (F-L1d)', async () => {
+  const sheet = ([a, b, c]) => snapshot([['Betűk', ['a', 'e'], a], ['Szótagok', ['ma', 'me'], b], ['Szavak', ['alma', 'körte'], c]]);
+  await serve(sheet([false, true, true]));
   await page.reload();
   await page.locator('#listNav .nav-item[aria-checked="true"]').nth(1).waitFor();
   assert.deepEqual(await pressed(), ['false', 'true', 'true']);
-  assert.deepEqual(await chips(), ['alma', 'körte', 'ma', 'me'], 'a jelölő nem kártya (névsorban: Szavak, Szótagok)');
+  assert.deepEqual(await chips(), ['ma', 'me', 'alma', 'körte'], 'a snapshot sorrendjében: Szótagok, Szavak');
   // a szülő még nem választott: a táblázat változását követi
-  await ctx.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: sheet('TRUE,FALSE,FALSE') }));
+  await serve(sheet([true, false, false]));
   await page.reload();
   await page.waitForFunction(() => document.querySelector('#listNav .nav-item')?.getAttribute('aria-checked') === 'true'
     && document.querySelectorAll('#listNav .nav-item[aria-checked="true"]').length === 1);
@@ -239,11 +255,11 @@ test('csomag: a táblázat második sorának jelölője adja az induló kijelöl
   await page.reload();
   await page.locator('#listNav .nav-item').first().waitFor();
   await page.waitForTimeout(300);
-  assert.deepEqual(await pressed(), ['false', 'true', 'false'], 'Betűk, Szavak, Szótagok');
+  assert.deepEqual(await pressed(), ['false', 'false', 'true'], 'Betűk, Szótagok, Szavak');
 });
 
 test('csomag: a mentett „Összes csomag” csomagnevek nélkül is választás, nem a táblázat jelölője dönt (F-L1d)', async () => {
-  await ctx.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: 'Betűk,Szótagok,Szavak\r\nTRUE,FALSE,FALSE\r\na,ma,alma' }));
+  await serve(snapshot([['Betűk', ['a'], true], ['Szótagok', ['ma']], ['Szavak', ['alma']]]));
   await page.evaluate(() => localStorage.setItem('olvasoka-dev', JSON.stringify({ v: 4, hideHelp: true, settings: { source: 'all' } })));
   await page.reload();
   await page.waitForFunction(() => document.querySelectorAll('#listNav .nav-item[aria-checked="true"]').length === 3);
@@ -291,7 +307,7 @@ test('csomag: a kör az Összes csomagból húz, a kijelöléstől függetlenül
 });
 
 test('csomag: az ismétlődő tétel a felületen egyszer látszik, a számok a különböző tételeké (2.14, S-3)', async () => {
-  await ctx.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: 'Ismétlő,Másik\r\na,a\r\ne,ma\r\na,\r\ne,\r\no,' }));
+  await serve(snapshot([['Ismétlő', ['a', 'e', 'a', 'e', 'o'], true], ['Másik', ['a', 'ma']]]));
   await page.reload();
   await page.locator('#listNav .nav-item').first().waitFor();
   await only('Ismétlő');
@@ -692,7 +708,7 @@ test('Keresd meg!: minta a kör tételeiből, „Másik minta” frissíti', asy
 
 test('Keresd meg!: nincs legalább 2 tételes csoport → Indítás inaktív (K-5); Ma ≠ ma', async () => {
   // minden csoport 1 tételes (ismétléssel is): magánhangzó, mássalhangzó, CV, 2 szótagú szó
-  await ctx.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: 'Egy\r\nma\r\nma\r\na\r\nk\r\nka-pu' }));
+  await serve(snapshot([['Egy', ['ma', 'ma', 'a', 'k', 'ka-pu'], true]]));
   await page.reload();
   await page.locator('#listNav .nav-item').first().waitFor();
   await page.locator('#tabFind').click();
@@ -702,7 +718,7 @@ test('Keresd meg!: nincs legalább 2 tételes csoport → Indítás inaktív (K-
 });
 
 test('Keresd meg!: a Ma és a ma két különböző tétel, egy csoportban → indítható (K-1)', async () => {
-  await ctx.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: 'Egy\r\nma\r\nMa' }));
+  await serve(snapshot([['Egy', ['ma', 'Ma'], true]]));
   await page.reload();
   await page.locator('#listNav .nav-item').first().waitFor();
   await page.locator('#tabFind').click();
@@ -794,7 +810,7 @@ test('Keresd meg!: koppintás a kártyák közé nem léptet (F-K8)', async () =
 
 test('Keresd meg! minta: 320 px-en, 8 kártyás beállítással, háromszótagú tételekkel sincs levágás (34.)', async () => {
   const LONG = ['ka-la-pács', 'te-le-fon', 'ba-ná-nok', 'vi-rá-gok', 'pa-pu-csok', 'ma-ka-ró-ni', 'ka-ka-dú', 'cse-re-sznye'];
-  await ctx.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: ['Hosszú', ...LONG].join('\r\n') }));
+  await serve(fromCsv(['Hosszú', ...LONG].join('\r\n')), ctx);
   // a 8 kártyás beállítás desktopon választható; telefonon a 8 inaktív, a tárolt érték marad (F-K10)
   await page.reload();
   await page.locator('#tabFind').click();
@@ -928,7 +944,7 @@ const groupKey = (x) => (/^[aáeéiíoóöőuúüű]$/.test(x) ? 'V' : x.length 
 
 test('Felolvasás: kikapcsolt kapcsolónál a kör csoportonként jön (magánhangzó, mássalhangzó, CV, szó); bekapcsolva keverten', async () => {
   const rows = ['a', 'e', 'o', 'm', 'k', 's', 'ma', 'ke', 'so', 'ka-pu', 'lu-fi'];
-  await ctx.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: ['Vegyes', ...rows].join('\r\n') }));
+  await serve(fromCsv(['Vegyes', ...rows].join('\r\n')), ctx);
   await page.reload();
   await page.locator('#listNav .nav-item').first().waitFor();
   await startRound({ flash: 0, count: 11, list: 'Vegyes' });
@@ -1017,7 +1033,7 @@ test('Haladás napló: kilépés a kör közben is naplózódik', async () => {
 });
 
 test('Haladás: gyors ← után a tétel takarása visszaáll (5.3)', async () => {
-  await ctx.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: 'Kötőjeles\r\nma-ma\r\nke-fe\r\nsá-ra' }));
+  await serve(fromCsv('Kötőjeles\r\nma-ma\r\nke-fe\r\nsá-ra'), ctx);
   await page.reload();
   await page.locator('#listNav .nav-item').first().waitFor();
   await startRound({ flash: 0, count: 3, list: 'Kötőjeles' });
@@ -1043,7 +1059,7 @@ test('Haladás: tiltott localStorage mellett a gyakorlás hibátlanul működik'
     const deny = () => { throw new DOMException('denied', 'SecurityError'); };
     Storage.prototype.setItem = deny; Storage.prototype.getItem = deny;
   });
-  await c.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: FIXTURE }));
+  await serve(FIXTURE, c);
   const p = await c.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
@@ -1076,7 +1092,7 @@ async function progressPage({ skip = false, seed = null } = {}) {
     localStorage.setItem('olvasoka-dev', JSON.stringify({ v: 3, hideHelp: true }));
     if (s) localStorage.setItem('olvasoka-dev.haladas', JSON.stringify(s));
   }, [seed]);
-  await c.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: FIXTURE }));
+  await serve(FIXTURE, c);
   if (skip) {
     const src = await readFile(join(ROOT, 'js/core/config.js'), 'utf8');
     const body = src.replace(/dev: Object\.freeze\(\{ skipDayRules: false \}\)/, 'dev: Object.freeze({ skipDayRules: true })');
@@ -1273,7 +1289,7 @@ async function tourPage({ seed = null, hash = '', viewport = { width: 1280, heig
   await c.addInitScript(([k, s]) => {
     if (s && !sessionStorage.getItem('seeded')) { localStorage.setItem(k, JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); }
   }, [TOUR_KEY, seed]);
-  await c.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: FIXTURE }));
+  await serve(FIXTURE, c);
   const p = await c.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
@@ -1587,7 +1603,7 @@ test('bemutató telefonon: a csomaglap alatt rejtve, az Esc csak a lapot zárja,
 test('bemutató: az 1. lépésben nincs módosító billentyű (Macen sem), csak a végighúzás', async () => {
   const c = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
   await c.addInitScript(() => Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'MacIntel' }));
-  await c.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: FIXTURE }));
+  await serve(FIXTURE, c);
   const p = await c.newPage();
   await p.goto(base);
   await viaWelcome(p);
@@ -1602,7 +1618,7 @@ test('bemutató: nem írható localStorage mellett a munkameneten belül nem jö
     const orig = Storage.prototype.setItem;
     Storage.prototype.setItem = function (k, v) { if (this === window.localStorage) throw new DOMException('denied', 'SecurityError'); return orig.call(this, k, v); };
   });
-  await c.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: FIXTURE }));
+  await serve(FIXTURE, c);
   const p = await c.newPage();
   await p.goto(base);
   await viaWelcome(p);
@@ -1617,7 +1633,7 @@ test('bemutató: nem írható localStorage mellett a munkameneten belül nem jö
 
 /** A mondatos lista a táblázatból; kézi léptetés, csoportosított sorrend. */
 async function sentenceRound(rows, count) {
-  await ctx.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: ['Mondatok', ...rows].join('\r\n') }));
+  await serve(fromCsv(['Mondatok', ...rows].join('\r\n')), ctx);
   await page.reload();
   await page.locator('#listNav .nav-item').first().waitFor();
   await startRound({ flash: 0, count, list: 'Mondatok' });
@@ -1680,7 +1696,7 @@ test('mondat (M-8): kattintás egy szóra annak a takarását váltja, a szón b
 });
 
 test('mondat (M-9): csak mondatos listánál a Keresd meg! saját üzenetet mutat', async () => {
-  await ctx.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: 'Mondatok\r\na ló húz.\r\na fa nő.\r\na ló fut.' }));
+  await serve(fromCsv('Mondatok\r\na ló húz.\r\na fa nő.\r\na ló fut.'), ctx);
   await page.reload();
   await page.locator('#listNav .nav-item').first().waitFor();
   await only('Mondatok');
@@ -1695,7 +1711,7 @@ const SWIPE_CSV = 'Kötőjeles\r\nma-ma\r\nke-fe\r\nsá-ra\r\npi-pa\r\nli-la';
 /** Telefon érintéssel, kézi léptetésű (vagy megadott felvillanású) Felolvasás-kör a Kötőjeles csomagból. */
 async function swipePage({ flashMs = 0, count = 5 } = {}) {
   const c = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  await c.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: SWIPE_CSV }));
+  await serve(fromCsv(SWIPE_CSV), c);
   await c.addInitScript((s) => {
     if (!sessionStorage.getItem('seeded')) { localStorage.setItem('olvasoka-dev', JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); }
   }, { v: 4, hideHelp: true, lastLists: ['Kötőjeles'], settings: { mode: 'read', flashMs, gapMs: 0, count } });
@@ -1801,7 +1817,7 @@ const MARKED = [
 const RGB = { ink: 'rgb(30, 42, 50)', v: 'rgb(30, 79, 163)', d: 'rgb(198, 40, 40)', u: 'rgb(27, 94, 32)' };
 
 async function markedLists(p = page, c = ctx) {
-  await c.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: MARKED }));
+  await serve(fromCsv(MARKED), c);
   await p.reload();
   await p.locator('#listNav .nav-item').first().waitFor();
 }
@@ -1973,7 +1989,7 @@ const MIXED = [
   'e,kap,,,,',
 ].join('\r\n');
 async function mixedLists() {
-  await ctx.route(/docs\.google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: MIXED }));
+  await serve(fromCsv(MIXED), ctx);
   await page.reload();
   await page.locator('#listNav .nav-item').first().waitFor();
 }
@@ -2117,4 +2133,82 @@ test('szűrő: a ▾ lista újranyitva is tartalmazza az altípusokat; Egyik sem
   assert.deepEqual(await subs(), ['Magánhangzók', 'Mássalhangzók'], 'Egyik sem után');
   assert.equal(await text('#listCount'), '3 kártya · 1 csomag', 'a felület többi része is frissül');
   assert.deepEqual(errors, []);
+});
+
+/* ---------- kártyacsomagok JSON-ból (docs/lists-json-specifikacio.md 6.) ---------- */
+const navNames = (p = page) => p.locator('#listNav .nav-name').allTextContents();
+
+test('lists.json (6.1): a csomagok a snapshot sorrendjében, nem névsorban', async () => {
+  await serve(snapshot([['Zebra', ['z'], true], ['10. oldal', ['a']], ['2. oldal', ['e']]]));
+  await page.reload();
+  await page.locator('#listNav .nav-item').first().waitFor();
+  assert.deepEqual(await navNames(), ['Zebra', '10. oldal', '2. oldal']);
+});
+
+test('lists.json (6.2): két azonos nevű csomag külön látszik és külön jelölhető; a kijelölés újratöltés után is az övé', async () => {
+  await serve(snapshot([['Betűk', ['a'], true, 'b1'], ['Szótagok', ['ma'], false, 's1'], ['Szótagok', ['me'], false, 's2']]));
+  await page.reload();
+  await page.locator('#listNav .nav-item').nth(2).waitFor();
+  await only('Betűk');
+  await page.locator('#listNav .nav-item').nth(2).click();
+  assert.deepEqual(await pressed(), ['true', 'false', 'true']);
+  assert.deepEqual(await chips(), ['a', 'me']);
+  await page.reload();
+  await page.locator('#listNav .nav-item').nth(2).waitFor();
+  await page.waitForTimeout(300);
+  assert.deepEqual(await pressed(), ['true', 'false', 'true']);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('olvasoka-dev')));
+  assert.deepEqual(saved.lastPacks, ['b1', 's2'], 'azonosító szerint tárolva');
+  assert.equal('lastLists' in saved, false, 'név szerint már nem');
+});
+
+test('lists.json (6.2, 8.): a szülő legutóbbi (név szerint tárolt) kijelölése a frissítés után megmarad', async () => {
+  // a PR4 előtti állapot: lastLists nevekkel, régi cache a táblázat CSV-jével
+  await page.evaluate(() => localStorage.setItem('olvasoka-dev', JSON.stringify({ v: 4, hideHelp: true, settings: { source: 'list' },
+    lastLists: ['szótagok', 'Szavak'], cache: { text: 'Betűk\r\na', fetchedAt: 1, kind: 'sheet' } })));
+  await page.reload();
+  await page.waitForFunction(() => document.querySelectorAll('#listNav .nav-item[aria-checked="true"]').length === 2);
+  assert.deepEqual(await pressed(), ['false', 'true', 'true']);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('olvasoka-dev')));
+  assert.deepEqual(saved.lastPacks, ['p2', 'p3']);
+  assert.equal('cache' in saved, false, 'a régi cache mezőt nem írja');
+  assert.equal(saved.listsCache.generatedAt, '2026-12-08T12:00:00Z');
+});
+
+test('lists.json (6.1, F-L9): ha a lists.json nem érhető el, a legutóbb letöltött példány látszik, figyelmeztetéssel', async () => {
+  await page.reload();
+  await page.locator('#listNav .nav-item').first().waitFor();
+  await ctx.route('**/lists.json', (r) => r.abort());
+  await page.reload();
+  await page.locator('#listNav .nav-item').first().waitFor();
+  await page.waitForFunction(() => /legutóbb letöltött/.test(document.getElementById('warnings').textContent));
+  assert.deepEqual(await navNames(), NAMES);
+});
+
+test('lists.json (6.1): ismeretlen schemaVersion → betöltési hiba üzenettel, csomag nélkül', async () => {
+  const c = await browser.newContext({ serviceWorkers: 'block' });
+  try {
+    await c.addInitScript(() => localStorage.setItem('olvasoka-dev', JSON.stringify({ v: 4, hideHelp: true })));
+    await serve(JSON.stringify({ ...JSON.parse(FIXTURE), schemaVersion: 2 }), c);
+    const p = await c.newPage();
+    await p.goto(base);
+    await p.waitForFunction(() => /schemaVersion/.test(document.getElementById('listEmptyText')?.textContent || ''));
+    assert.equal(await p.locator('#listNav .nav-item').count(), 0);
+  } finally { await c.close(); }
+});
+
+test('lists.json (6.1, F-L13): nincs tartalék-jelzés; a betöltés nem kér semmit a Google-től', async () => {
+  const c = await browser.newContext({ serviceWorkers: 'block' });
+  const google = [];
+  try {
+    await c.addInitScript(() => localStorage.setItem('olvasoka-dev', JSON.stringify({ v: 4, hideHelp: true })));
+    await serve(FIXTURE, c);
+    c.on('request', (r) => { if (/google(apis|usercontent)?\.com|gstatic\.com/.test(new URL(r.url()).hostname)) google.push(r.url()); });
+    const p = await c.newPage();
+    await p.goto(base);
+    await p.locator('#listNav .nav-item').first().waitFor();
+    await p.waitForTimeout(500);
+    assert.deepEqual(google, []);
+    assert.equal(await p.locator('#fallbackInfo').count(), 0);
+  } finally { await c.close(); }
 });

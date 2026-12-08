@@ -54,9 +54,11 @@ test('állapot: v4 séma, a v3 adatai megmaradnak', () => {
   const s = normalizeState(v3);
   assert.equal(s.v, 4);
   assert.deepEqual(s.settings, { flashMs: 5000, gapMs: 2000, count: 12, source: 'all', mixed: false });
-  assert.deepEqual(s.lastLists, ['A']);
+  // a nevek a csomagok betöltése után egyszer azonosítóra alakulnak; a régi cache nem számít (lists-json 6.1, 6.2)
+  assert.equal(s.lastPacks, null);
+  assert.deepEqual(s.legacyLastLists, ['A']);
   assert.equal(s.hideHelp, true);
-  assert.deepEqual(s.cache, { text: '# A\na', fetchedAt: 5, kind: 'sheet' });
+  assert.equal(s.listsCache, null);
 });
 
 test('becslés: „N tétel · kb. X mp”, percekkel 60 mp fölött, kézi léptetés', () => {

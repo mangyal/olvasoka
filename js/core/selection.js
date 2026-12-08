@@ -1,8 +1,11 @@
 // Csomagok (a kódban: listák) kijelölése. Tiszta modul. Spec: docs/kartyacsomagok-specifikacio.md, 3.1.
 //
-// A kijelölés listakulcsok (nameKey) tömbje, mindig a listák megjelenési sorrendjében. Lehet üres
-// („Egyik sem”); ilyenkor nem indul kör. A „Kijelölt csomagok” / „Összes csomag” forrás külön állapot
-// (settings.source): az Összes nem írja felül a szülő saját kijelölését (lastLists).
+// A kijelölés csomag-azonosítók (id, docs/lists-json-specifikacio.md 6.2) tömbje, mindig a csomagok
+// megjelenési sorrendjében. Lehet üres („Egyik sem”); ilyenkor nem indul kör. A „Kijelölt csomagok” /
+// „Összes csomag” forrás külön állapot (settings.source): az Összes nem írja felül a szülő saját
+// kijelölését (lastPacks).
+
+import { nameKey } from './items.js';
 
 const order = (keys, set) => keys.filter((k) => set.has(k));
 
@@ -59,11 +62,29 @@ export const existing = (sel, keys) => order(keys, new Set(sel));
 /**
  * A kijelölt listák sorai a listák sorrendjében, ismétlésekkel (2.14, S-2): ha egy tétel két kijelölt
  * listán szerepel, kétszer jön. A különböző tételeket a distinctItems (items.js) adja.
- * @param {{name:string, items:string[]}[]} lists
- * @param {string[]} sel
- * @param {(name:string)=>string} keyOf
+ * @param {{id?:string, name:string, items:string[]}[]} lists
+ * @param {string[]} sel  a kijelölt kulcsok (alapból a csomagok id-je)
+ * @param {(list:{id?:string, name:string})=>string} [keyOf]
  */
-export function itemsOf(lists, sel, keyOf) {
+export function itemsOf(lists, sel, keyOf = (l) => l.id) {
   const set = new Set(sel);
-  return lists.filter((l) => set.has(keyOf(l.name))).flatMap((l) => l.items);
+  return lists.filter((l) => set.has(keyOf(l))).flatMap((l) => l.items);
+}
+
+/**
+ * A régi, név szerint tárolt kijelölés csomag-azonosítókra (docs/lists-json-specifikacio.md 6.2): egyszer, az első
+ * betöltéskor. Név szerinti egyezés (nameKey); azonos nevű csomagoknál az első kapja, ismeretlen név kimarad.
+ * Az eredmény a csomagok megjelenési sorrendjében.
+ * @param {string[]} names
+ * @param {{ id: string, name: string }[]} lists
+ */
+export function namesToIds(names, lists) {
+  const want = new Set(names.map(nameKey));
+  const done = new Set();
+  return lists.filter((l) => {
+    const k = nameKey(l.name);
+    if (!want.has(k) || done.has(k)) return false;
+    done.add(k);
+    return true;
+  }).map((l) => l.id);
 }
