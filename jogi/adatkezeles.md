@@ -1,6 +1,6 @@
 # Adatkezelési tájékoztató
 
-Hatályos: 2026. november 30-tól.
+Hatályos: 2026. december 8-tól.
 
 **Röviden:** az Olvasóka nem kér regisztrációt, és semmit nem tud a gyerekről. A gyakorlás adatai csak a te eszközödön vannak. Én csak névtelen használati statisztikát látok, például hogy hány kört játszottak az oldalon összesen.
 
