@@ -21,6 +21,8 @@ import { createTour } from './ui/tour.js';
 import { TOUR_VERSION, normalizeTour, shouldAutoStart, fitsViewport } from './core/tour.js';
 import { DEFAULTS as PROGRESS_DEFAULTS } from './core/haladas-config.js';
 import { firstRoundKey, initFirstRound, firstRoundData } from './core/first-round.js';
+import { practiceDaysKey, normalizePracticeDays, backfillPracticeDays, recordFinishedRound } from './core/practice-days.js';
+import { dayOf } from './core/exposures.js';
 
 const $ = (id) => document.getElementById(id);
 const el = new Proxy({}, { get: (c, k) => (c[k] ??= $(k)) });
@@ -162,13 +164,35 @@ function choose(sel, anchor = app.anchor) {
 // elérhető, memóriában fut; a gyakorlást semmi nem akasztja meg.
 const progress = createProgressLog({ key: ENV.progressKey, config: resolveProgress(null, { skipDayRules: ENV.skipDayRules }) });
 
+/* ---------- Visszatérés mérése (docs/visszateres-specifikacio.md) ----------
+   A gyakorlónapok számlálói a készüléken. Ha még nincsenek, a haladásnaplóból pótlódnak, és új készüléken
+   is azonnal létrejönnek (így a pótlás készülékenként egyszer fut). Ha a napló most nem olvasható (pl.
+   ismeretlen verzió egy visszaállítás után), a pótlás a következő betöltésre marad. */
+const PD_KEY = practiceDaysKey(ENV.storageKey);
+if (store.available && progress.available && !local((s) => normalizePracticeDays(JSON.parse(s.getItem(PD_KEY) || 'null')))) {
+  const firstRoundSent = local((s) => JSON.parse(s.getItem(FIRST_KEY) || 'null'))?.sent === true;
+  const init = backfillPracticeDays({ rounds: progress.root.rounds, firstRoundSent });
+  local((s) => s.setItem(PD_KEY, JSON.stringify(init)));
+}
+/** Végigment kör, a round-end előtt. Mindig frissen olvas (több lap), és csak sikeres mentés után küld (különben ismétlődne). */
+function trackPracticeDay(game) {
+  const state = local((s) => normalizePracticeDays(JSON.parse(s.getItem(PD_KEY) || 'null')));
+  if (!state) return;
+  const r = recordFinishedRound(state, dayOf(Date.now()), game);
+  if (!local((s) => { s.setItem(PD_KEY, JSON.stringify(r.state)); return true; })) return;
+  if (r.event) stats.track('practice-day', r.event);
+}
+
 /** A kör csomagjai: „Összes csomag” módban mind, különben a kijelöltek (megjelenési sorrendben). */
 const roundPacks = () => (app.settings.source === 'all' ? app.lists : app.lists.filter((l) => app.lastPacks.includes(l.id)));
 
 const practice = createPractice(el, {
   onExit: () => { el.admin.hidden = false; admin.render(); },
   progress,
-  onRoundEnd: ({ game, completed }) => stats.track('round-end', { game, round: roundNo, completed }),
+  onRoundEnd: ({ game, completed }) => {
+    if (completed) trackPracticeDay(game);
+    stats.track('round-end', { game, round: roundNo, completed });
+  },
   onReward: (name) => stats.track('reward-pick', { reward: name, round: roundNo }),
 });
 
