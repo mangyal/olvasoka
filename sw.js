@@ -2,7 +2,7 @@
 //
 // Stratégia: hálózat először, 3 mp után vagy hálózat nélkül a tárolt példány. Így online mindig
 // a friss verzió fut (nem kell verziót léptetni), offline pedig a legutóbbi. Csak a saját
-// fájlokat kezeli; a külső címek (a Google táblázat is) érintetlenül mennek a hálózatra.
+// fájlokat kezeli; a külső címek (pl. a statisztika) érintetlenül mennek a hálózatra.
 // A kártyacsomagokat (lists.json, és a régi lists.txt) sem kezeli: azok offline állapotát a program maga
 // jelzi (F-L8, F-L9; docs/lists-json-specifikacio.md 6.1).
 //
