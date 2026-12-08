@@ -275,8 +275,38 @@ A változó módosítása magától nem ad ki új változatot: utána Actions �
 jött. A címek nem titkosak (a böngészőben úgyis látszanak), ezért változó, nem secret. Helyi
 futtatáskor és a tesztekben a `js/core/config.js` alapértékei érvényesek.
 
+### Kártyacsomagok: import, élesítés, visszaállítás
+
+A listák JSON snapshotként jutnak az appba ([docs/lists-json-specifikacio.md](docs/lists-json-specifikacio.md)).
+Egy Google táblázat van mindkét környezethez (kártyák fül + `packs` fül, csomagonként `stage`: `draft`,
+`dev` vagy `prod`). A snapshotok a kódot nem tartalmazó `lists-data` ágon vannak (`dev.json`,
+`prod.json`, `prod.prev.json`); a *Kiadás (GitHub Pages)* workflow illeszti be őket `lists.json`-ként
+abba a kódfába, amely már a JSON-ból tölt. A régi (lists.txt-s) kódfa nem kap semmit.
+
+Mindhárom workflow kézi: Actions → … → *Run workflow* (ág: `main`). Egyszerre csak egy fut, a végén
+mindegyik elindítja a *Kiadás (GitHub Pages)* workflow-t.
+
+| Workflow | Mit csinál |
+|---|---|
+| *Listák importálása (dev)* | letölti a táblázatot, validál (hiba esetén mindet listázza, cellával), a dev kódfán adat-füstteszt, a különbség az összesítőben, majd `dev.json`. Hibánál semmi nem íródik. |
+| *Listák élesítése (prod)* | a táblázatot nem olvassa: a tesztelt `dev.json` prod csomagjaiból `prod.json`, az előző `prod.json` → `prod.prev.json`. A futtatás maga a jóváhagyás. |
+| *Listák visszaállítása (prod)* | felcseréli a `prod.json`-t és a `prod.prev.json`-t (újrafuttatva vissza). A második élesítéstől érhető el. |
+
+| Változó | Mire való |
+|---|---|
+| `LISTS_SHEET_CARDS_CSV_URL` | a kártyák fül közzétett CSV címe (`…/pub?gid=…&single=true&output=csv`) |
+| `LISTS_SHEET_PACKS_CSV_URL` | a `packs` fül CSV címe; ugyanannak a fájlnak kell lennie, csak a `gid` tér el |
+
+Beállítás: Fájl → Megosztás → Közzététel az interneten → fülenként CSV, „Automatikus újraközzététel
+módosításkor” bekapcsolva. Fül törlése és újralétrehozása után a `gid` megváltozik, a változót frissíteni
+kell. A Google a CSV-t kb. 5 percig gyorsítótárazza: szerkesztés után néhány percet érdemes várni az importtal.
+
+Helyi próba (hálózat nélkül): `node .github/scripts/lists.mjs import --data <mappa> --cards-file k.csv --packs-file p.csv`.
+
 ### GitHub beállítások
 
 - Settings → Pages → *Build and deployment* → Source: **GitHub Actions**.
 - Settings → Branches (vagy Rules → Rulesets) a `main`-re: PR kötelező, a *Kiadás ellenőrzése* és a
   *Tesztek* ellenőrzésnek zöldnek kell lennie, közvetlen push tiltva.
+- Rules → Rulesets → `lists-data` (cél: `refs/heads/lists-data`): törlés és force push tiltva. Erre az ágra
+  csak a három listák-workflow ír.

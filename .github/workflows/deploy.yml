@@ -62,10 +62,34 @@ jobs:
           path: devsrc
           fetch-depth: 0   # a ki nem adott commitok számolásához (dev verziócímke)
 
+      - name: Kártyacsomagok (lists-data ág)
+        # A listák snapshotjai (docs/lists-json-specifikacio.md 5.1): dev.json, prod.json. Ha az ág még nincs
+        # (első import előtt), a lépés kimarad; ez csak akkor hiba, ha egy kódfa már a lists.json-ból tölt.
+        id: lists
+        run: |
+          if git -C site ls-remote --exit-code --heads origin lists-data >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Nincs lists-data ág."
+          fi
+
+      - name: Kártyacsomagok kivétele
+        if: steps.lists.outputs.exists == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: lists-data
+          path: listsdata
+
       - name: Összerakás
         run: |
           set -e
           cp site/.github/scripts/write-sheet-config.mjs "$RUNNER_TEMP/"
+          # a listák beillesztője (lists.mjs) az éles fa js/core moduljait importálja, ezért a fa része vele megy
+          if [ -f site/.github/scripts/lists.mjs ]; then
+            mkdir -p "$RUNNER_TEMP/tools"
+            cp -r site/.github site/js site/hangok.json "$RUNNER_TEMP/tools/"
+          fi
           # az éles fa saját kalibráló szkriptje (ha már van benne Keresd meg!); a dev a sajátját a devsrc-ből futtatja
           if [ -f site/.github/scripts/calibrate.mjs ]; then cp site/.github/scripts/calibrate.mjs "$RUNNER_TEMP/calibrate-prod.mjs"; fi
           # a Haladás konfigurációjának ellenőrzője ugyanígy fánként (ha már van benne)
@@ -119,9 +143,22 @@ jobs:
             node devsrc/.github/scripts/write-sheet-config.mjs site/dev/js/core/config.js
           fi
 
-      - name: Keresd meg! nehézségi görbe (kalibrálás a táblázat listáján)
-        # A görbe kártyaszámonként a kiadott parok.json-ba kerül, a repóba nem. A lista a környezet táblázatából
-        # jön (az előző lépés címével), tartalékként a lists.txt-ből. Hibás parok.json esetén a kiadás megáll.
+      - name: Kártyacsomagok beillesztése (lists.json)
+        # docs/lists-json-specifikacio.md 5.5: az a kódfa, amely már a lists.json-ból tölt (js/core/snapshot.js
+        # exportálja a LISTS_JSON-t, 12. pont), megkapja a saját snapshotját: prod.json → site/lists.json,
+        # dev.json → site/dev/lists.json. A régi (lists.txt-s) kódfa nem kap semmit. A kiadás megáll, ha egy
+        # JSON-betöltős kódfának hiányzik a snapshotja, vagy a schemaVersion-t a kódfa nem ismeri.
+        run: |
+          set -e
+          T="$RUNNER_TEMP/tools/.github/scripts/lists.mjs"
+          if [ ! -f "$T" ]; then echo "Az éles fában még nincs lists.mjs, a lépés kimarad."; exit 0; fi
+          node "$T" insert --tree site --env prod --data listsdata
+          if [ -d site/dev ]; then node "$T" insert --tree site/dev --env dev --data listsdata; fi
+
+      - name: Keresd meg! nehézségi görbe (kalibrálás a listákon)
+        # A görbe kártyaszámonként a kiadott parok.json-ba kerül, a repóba nem. A lista a beillesztett lists.json-ból
+        # jön; régi fában a környezet táblázatából (az előző lépés címével), tartalékként a lists.txt-ből.
+        # Hibás parok.json vagy hibás lists.json esetén a kiadás megáll.
         run: |
           set -e
           if [ -f "$RUNNER_TEMP/calibrate-prod.mjs" ]; then node "$RUNNER_TEMP/calibrate-prod.mjs" site prod; fi
