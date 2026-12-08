@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "environment": "dev",
-  "generatedAt": "2026-12-08T13:55:37Z",
+  "generatedAt": "2026-12-08T14:25:49Z",
   "sourceGeneratedAt": null,
   "packs": [
     {
@@ -3893,58 +3893,6 @@
         "fó",
         "kó",
         "hó"
-      ]
-    },
-    {
-      "id": "osszes-kisbetu",
-      "name": "Összes kisbetű",
-      "stage": "dev",
-      "default": false,
-      "newLetters": [],
-      "description": null,
-      "cards": [
-        "a",
-        "á",
-        "b",
-        "c",
-        "cs",
-        "d",
-        "dz",
-        "dzs",
-        "e",
-        "é",
-        "f",
-        "g",
-        "gy",
-        "h",
-        "i",
-        "í",
-        "j",
-        "k",
-        "l",
-        "ly",
-        "m",
-        "n",
-        "ny",
-        "ó",
-        "ö",
-        "ő",
-        "p",
-        "q",
-        "r",
-        "s",
-        "sz",
-        "t",
-        "ty",
-        "u",
-        "ú",
-        "ü",
-        "ű",
-        "v",
-        "x",
-        "y",
-        "z",
-        "zs"
       ]
     }
   ]
