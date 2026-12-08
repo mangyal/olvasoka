@@ -349,3 +349,9 @@ Visszalépés:
 - **JSON-betöltős kódfa jele (5.5):** a kódfa `js/core/snapshot.js`-e exportálja a `LISTS_JSON` konstanst (`'lists.json'`, a betöltő ezt tölti le). A PR4 adja hozzá. Enélkül a kódfa régi, nem kap snapshotot.
 - **Workflow-szintű hibakódok** (a PR1 kódjaihoz hasonlóan, a tesztek ezeket nézik): `NOT_CSV` (a letöltés nem CSV, pl. bejelentkező oldal), `NO_DEV_SNAPSHOT`, `NO_PREV_SNAPSHOT`, `NO_SNAPSHOT`, `UNSUPPORTED_SCHEMA`.
 - **A `lists-data` ruleset** (törlés és force push tiltva) kézi beállítás (Settings → Rules → Rulesets, cél: `refs/heads/lists-data`).
+
+## 13. Pontosítások (2026-12-08, PR5, Miklós jóváhagyásával)
+
+- **A tájékoztató szövege jóváhagyva** (7a/2.): „két szolgáltatóhoz fordul. Mindkettő látja…”, a Google-sor törölve, „A GitHub részt vesz az EU–USA adatvédelmi keretrendszerben.” Más szövegváltozás nincs.
+- **A „Hatályos:” dátum** a D5 release PR-jában frissül, a release napjára (addig a régi dátum marad), hogy a prodra kerülés napjával egyezzen.
+- **Google-kérés teszt (8.):** helyben az `e2e/no-google.mjs` (dev: `localhost`, prod: `127.0.0.2`; első betöltés üres tárolóval, egy teljes Felolvasás kör a jutalomig, Keresd meg!, Haladás, jogi oldalak), a CI-ban minden PR-nél. Az élő oldalakon a deploy utáni füstteszt (`e2e/smoke.mjs`) ellenőrzi az első betöltést; az a környezet, amely még nem szolgál ki `lists.json`-t (régi kód, pl. a prod a D5 előtt), kimarad.
