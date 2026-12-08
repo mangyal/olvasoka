@@ -3,9 +3,11 @@
 // Használat: node calibrate.mjs <a kiadott fa gyökere> <prod|dev>
 //
 // - Ellenőrzi a <gyökér>/parok.json-t; hibás konfigurációval a deploy megáll (kilépési kód 1).
-// - A teljes listát a környezet Google táblázatából veszi (a write-sheet-config.mjs után fut, így a
-//   <gyökér>/js/core/config.js már a repository variable-ök címét tartalmazza). Ha a táblázat nem érhető el
-//   vagy nincs benne lista, a <gyökér>/lists.txt a tartalék, figyelmeztetéssel; a deploy nem áll meg.
+// - Ha a fában van lists.json (a deploy illesztette be a lists-data ágról, docs/lists-json-specifikacio.md
+//   5.5/4.), a teljes listát abból veszi; hibás lists.json esetén a deploy megáll (nincs tartalék).
+// - Különben (régi, lists.txt-s fa) a környezet Google táblázatából veszi (a write-sheet-config.mjs után fut,
+//   így a <gyökér>/js/core/config.js már a repository variable-ök címét tartalmazza). Ha a táblázat nem
+//   érhető el vagy nincs benne lista, a <gyökér>/lists.txt a tartalék, figyelmeztetéssel; a deploy nem áll meg.
 // - Kártyaszámonként (4, 6, 8) kiszámolja a görbét, és a <gyökér>/parok.json racs.csuszka_gorbe kulcsába írja.
 //   Csak a kiadott példány változik, a repó nem.
 // - Ha a fában nincs parok.json (pl. az éles még a Keresd meg! előtti), nem csinál semmit.
@@ -31,6 +33,7 @@ const mod = (p) => import(pathToFileURL(join(root, p)).href);
 const { validateConfig, compileConfig, createPool, calibrateCurve, anchorChoices } = await mod('js/core/grid.js');
 const { parseSheetCsv, parseListsText } = await mod('js/core/lists.js');
 const { SHEETS } = await mod('js/core/config.js');
+const LISTS_JSON = join(root, 'lists.json');
 
 const fail = (msg) => { console.error(`::error::${env}: ${msg}`); process.exit(1); };
 
@@ -39,8 +42,14 @@ try { cfg = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { fail(`a parok.
 const problems = validateConfig(cfg);
 if (problems.length) fail(`a parok.json hibás:\n- ${problems.join('\n- ')}`);
 
-/** A teljes lista a táblázatból, tartalékként a lists.txt-ből. */
+/** A teljes lista: a beillesztett lists.json-ból, régi fában a táblázatból, tartalékként a lists.txt-ből. */
 async function loadItems() {
+  if (existsSync(LISTS_JSON)) {
+    const { readSnapshot } = await mod('js/core/snapshot.js');
+    let snap;
+    try { snap = readSnapshot(readFileSync(LISTS_JSON, 'utf8')); } catch (e) { fail(`a lists.json nem használható: ${e.message}`); }
+    return { lists: snap.packs.map((p) => ({ name: p.name, items: p.cards })), from: 'lists.json' };
+  }
   const url = process.env.CALIBRATE_SHEET_URL || SHEETS[env].csv;
   try {
     const ctrl = new AbortController();
