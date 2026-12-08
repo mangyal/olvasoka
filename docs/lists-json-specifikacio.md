@@ -306,7 +306,7 @@ Sorrend és kiadási ablak:
 
 ### 10.2 Dev élesítés és teszt
 
-- **D2:** import workflow → `lists-data/dev.json`, deploy. A dev app ekkor még a régi kód (PR4 előtt), nem kap snapshotot.
+- **D2:** import workflow → `lists-data/dev.json`, deploy. A PR4 és PR5 ekkor már a `dev`-ben van (az adat-füstteszt csak JSON-betöltős dev kódfán futhat, 12. pont).
 - **D3:** PR4 és PR5 merge után a `/dev` a JSON-ból tölt.
 - Teszt a `/dev`-en:
   - a csomagok a sheet oszlopsorrendjében, az alapból kijelöltek és a kártyák a 7./3. ellenőrzés szerint,
@@ -341,3 +341,11 @@ Visszalépés:
 - `packs` fül fejléce: az oszlopok név szerint (`id`, `name`, `stage`, `default`, `newLetters`, `description`), bármilyen sorrendben. Hiányzó kötelező oszlop (`id`, `name`, `stage`): új hibakód, `MISSING_COLUMN`. Az ismeretlen oszlop nem számít.
 - A kártyák fül teljesen üres oszlopa (azonosító és kártya nélkül) és a `packs` fül teljesen üres sora csendben kimarad. Az azonosító nélküli, de kártyát tartalmazó oszlop továbbra is 1. hiba.
 - Migráció (7.): kézi, migrációs szkript (PR2) nincs. A `default` értékeket Miklós kézzel állította be. A PR-ok számozása nem változik.
+
+## 12. Pontosítások (2026-12-08, PR3 / D1, Miklós jóváhagyásával)
+
+- **Adat-füstteszt PR4 előtt:** az import a `dev` kódfa saját `e2e/lists-data.mjs` szkriptjét futtatja. Ha a `dev` kódfa még nem JSON-betöltős, az import hibával áll meg, nincs commit. Ezért a D2 a PR4 és PR5 `dev`-be kerülése után jön (10.1 sorrendje; a 10.2 D2-megjegyzése ehhez igazítva).
+- **A füstteszt helye:** a workflow lépése a PR3-ban, maga a szkript (`e2e/lists-data.mjs`) a PR4-ben készül, mert csak a JSON-betöltővel ellenőrizhető.
+- **JSON-betöltős kódfa jele (5.5):** a kódfa `js/core/snapshot.js`-e exportálja a `LISTS_JSON` konstanst (`'lists.json'`, a betöltő ezt tölti le). A PR4 adja hozzá. Enélkül a kódfa régi, nem kap snapshotot.
+- **Workflow-szintű hibakódok** (a PR1 kódjaihoz hasonlóan, a tesztek ezeket nézik): `NOT_CSV` (a letöltés nem CSV, pl. bejelentkező oldal), `NO_DEV_SNAPSHOT`, `NO_PREV_SNAPSHOT`, `NO_SNAPSHOT`, `UNSUPPORTED_SCHEMA`.
+- **A `lists-data` ruleset** (törlés és force push tiltva) kézi beállítás (Settings → Rules → Rulesets, cél: `refs/heads/lists-data`).

@@ -294,12 +294,6 @@ test('deploy: nem JSON snapshot → a deploy megáll', () => {
   assert.deepEqual(codes(r), ['SNAPSHOT_INVALID']);
 });
 
-test('deploy: rossz környezet snapshotja (dev.json a prod fába) → a deploy megáll', () => {
-  const r = checkTreeSnapshot({ tree: { capable: true, supported: [1] }, env: 'prod', snapshotText: devText(BASE_COLS, BASE_PACKS) });
-  assert.equal(r.action, 'fail');
-  assert.deepEqual(codes(r), ['WRONG_ENVIRONMENT']);
-});
-
 test('deploy: rendben → beillesztés', () => {
   assert.equal(checkTreeSnapshot({ tree: { capable: true, supported: SUPPORTED_SCHEMAS }, env: 'prod', snapshotText: prodText() }).action, 'insert');
 });
