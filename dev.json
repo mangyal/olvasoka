@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "environment": "dev",
-  "generatedAt": "2026-12-08T15:08:28Z",
+  "generatedAt": "2026-12-08T16:11:24Z",
   "sourceGeneratedAt": null,
   "packs": [
     {
@@ -2733,7 +2733,7 @@
     {
       "id": "jatekhaz-p72-75",
       "name": "19. é",
-      "stage": "dev",
+      "stage": "prod",
       "default": false,
       "newLetters": [
         "é"
@@ -3007,7 +3007,7 @@
     {
       "id": "jatekhaz-p76-82",
       "name": "20. n",
-      "stage": "dev",
+      "stage": "prod",
       "default": false,
       "newLetters": [
         "n"
@@ -3636,7 +3636,7 @@
     {
       "id": "jatekhaz-p83-88",
       "name": "21. sz",
-      "stage": "dev",
+      "stage": "prod",
       "default": false,
       "newLetters": [
         "sz"
@@ -4169,7 +4169,7 @@
     {
       "id": "jatekhaz-p89-97",
       "name": "22. g",
-      "stage": "dev",
+      "stage": "prod",
       "default": false,
       "newLetters": [
         "g"
