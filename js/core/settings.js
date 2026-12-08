@@ -74,26 +74,30 @@ export const levelToDegree = (level, levels = [0, 0.25, 0.5, 0.75, 1]) =>
 export const normalizeMode = (m, active = ACTIVE_MODES) => (active.includes(m) ? m : 'read');
 
 /**
- * Helyi állapot: { v: 4, mode, settings, find, look, lastLists: string[], hideHelp: boolean, tour,
- *                  cache: { text, fetchedAt, kind: 'sheet'|'txt' } | null }.
+ * Helyi állapot: { v: 4, mode, settings, find, look, typeFilter, lastPacks: string[], hideHelp: boolean, tour,
+ *                  listsCache: { schemaVersion, generatedAt, fetchedAt, text } | null }.
  * mode: a kiválasztott játék ('read' | 'find').
- * find: a Keresd meg! beállításai (clampFind); a mező csak hozzáadás, ezért a v marad 4.
- * look: a Megjelenés (clampLook); szintén csak hozzáadás, hiányzó mezőnél mindkettő 'none'.
- * typeFilter: a tételszűrő kikapcsolt típuskulcsai (type-filter.js, SZR-6); hiányzó mezőnél [] (nincs szűrés).
- * settings.mixed (2.14): szintén csak hozzáadás; hiányzó vagy érvénytelen érték: false.
+ * find: a Keresd meg! beállításai (clampFind); look: a Megjelenés (clampLook); typeFilter: a tételszűrő
+ * kikapcsolt típuskulcsai (type-filter.js, SZR-6); settings.mixed (2.14). Mind csak hozzáadás, a v marad 4.
  * hideHelp: a régi „Ne jelenjen meg újra” jelölő; már csak olvassuk (aki bepipálta, annak a bemutató sem indul magától).
- * tour: az Első lépések bemutató állapota (js/core/tour.js): null | { v, how: 'done'|'skipped', at };
- * a mező csak hozzáadás, ezért a v marad 4.
- * lastLists: a legutóbb kijelölt listák neve. A cache a legutóbb letöltött lista szövege
- * (táblázat CSV vagy lists.txt, `kind` szerint; a kind nélküli régi cache lists.txt).
- * A v2 egyetlen lastList neve átkerül a lastLists tömbbe; a v3 mode nélkül 'read'.
+ * tour: az Első lépések bemutató állapota (js/core/tour.js): null | { v, how: 'done'|'skipped', at }.
+ *
+ * Kártyacsomagok (docs/lists-json-specifikacio.md 6.1, 6.2):
+ * lastPacks: a legutóbb kijelölt csomagok azonosítója. A régi állapot a csomagok nevét tárolta (lastLists;
+ * a v2-ben lastList); ilyenkor lastPacks null, és a nevek a legacyLastLists-ben várják, hogy a csomagok
+ * betöltése után egyszer azonosítóra alakuljanak. A lastLists-et az új verzió nem írja vissza.
+ * listsCache: a legutóbb letöltött lists.json. A régi `cache` mezőt (táblázat CSV / lists.txt) az új verzió
+ * nem olvassa és nem írja, így egy visszalépés után a régi verzió nem próbál JSON-t lists.txt-ként értelmezni.
  * Ismeretlen vagy sérült bemenetnél alapállapot.
  */
 export function normalizeState(o) {
-  const base = { v: 4, mode: 'read', settings: clampSettings(null), find: clampFind(null), look: clampLook(null), typeFilter: [], lastLists: [], hideHelp: false, tour: null, cache: null };
+  const base = { v: 4, mode: 'read', settings: clampSettings(null), find: clampFind(null), look: clampLook(null), typeFilter: [],
+    lastPacks: [], legacyLastLists: [], hideHelp: false, tour: null, listsCache: null };
   if (!o || typeof o !== 'object') return base;
-  const lastLists = Array.isArray(o.lastLists) ? o.lastLists.filter((x) => typeof x === 'string')
-    : typeof o.lastList === 'string' ? [o.lastList] : [];
+  const strs = (a) => a.filter((x) => typeof x === 'string');
+  const legacy = Array.isArray(o.lastLists) ? strs(o.lastLists) : typeof o.lastList === 'string' ? [o.lastList] : [];
+  const packs = Array.isArray(o.lastPacks) ? strs(o.lastPacks) : legacy.length ? null : [];
+  const lc = o.listsCache;
   return {
     v: 4,
     mode: normalizeMode(o.mode),
@@ -101,11 +105,13 @@ export function normalizeState(o) {
     find: clampFind(o.find),
     look: clampLook(o.look),
     typeFilter: clampFilter(o.typeFilter),
-    lastLists,
+    lastPacks: packs,
+    legacyLastLists: packs === null ? legacy : [],
     hideHelp: o.hideHelp === true,
     tour: normalizeTour(o.tour),
-    cache: o.cache && typeof o.cache === 'object' && typeof o.cache.text === 'string' && Number.isFinite(o.cache.fetchedAt)
-      ? { text: o.cache.text, fetchedAt: o.cache.fetchedAt, kind: o.cache.kind === 'sheet' ? 'sheet' : 'txt' } : null,
+    listsCache: lc && typeof lc === 'object' && Number.isInteger(lc.schemaVersion) && typeof lc.generatedAt === 'string'
+      && typeof lc.text === 'string' && Number.isFinite(lc.fetchedAt)
+      ? { schemaVersion: lc.schemaVersion, generatedAt: lc.generatedAt, fetchedAt: lc.fetchedAt, text: lc.text } : null,
   };
 }
 

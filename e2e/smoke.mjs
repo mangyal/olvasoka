@@ -140,14 +140,16 @@ for (const [dir, h1] of [['impresszum', 'Impresszum'], ['adatkezeles', 'Adatkeze
       const ctx = await newContext();
       const page = await ctx.newPage();
       try {
-        // A GitHub Pages a sűrű kérésekre néha 429-et ad (a füstteszt sok oldalt nyit): ilyenkor újrapróbál.
+        // A GitHub Pages a füstteszt sűrű kéréseire percekig 429-et adhat (a futó gépnek szól, nem az oldal hibája).
+        // Ilyenkor újrapróbál, és ha még mindig 429, a teszt kimarad (nem piros), hogy a kiadás címkézése ne álljon meg.
         let res;
         for (let n = 0; ; n++) {
           res = await page.goto(url(`${env === 'dev' ? 'dev/' : ''}${dir}/`), { waitUntil: 'load' });
-          if (!(res?.status() === 429 || res?.status() >= 500) || n >= 5) break;
-          console.log(`  ${dir} (${env}): HTTP ${res.status()}, újrapróbálás 15 mp múlva`);
-          await new Promise((r) => setTimeout(r, 15000));
+          if (!(res?.status() === 429 || res?.status() >= 500) || n >= 3) break;
+          console.log(`  ${dir} (${env}): HTTP ${res.status()}, újrapróbálás 20 mp múlva`);
+          await new Promise((r) => setTimeout(r, 20000));
         }
+        if (res?.status() === 429) { t.skip('a GitHub Pages 429-et ad (túl sok kérés), nem ellenőrizhető'); return; }
         if (env === 'prod' && res?.status() === 404) { t.skip('az éles kiadásban még nincs jogi oldal'); return; }
         assert.equal(res?.status(), 200);
         await page.waitForFunction(() => !document.getElementById('jogi')?.hasAttribute('aria-busy'), null, { timeout: 15000 });
@@ -159,4 +161,29 @@ for (const [dir, h1] of [['impresszum', 'Impresszum'], ['adatkezeles', 'Adatkeze
       }
     });
   }
+}
+
+// Nincs Google-kérés (docs/lists-json-specifikacio.md 7a/1., 8.): az a környezet, amelyik már a lists.json-ból
+// tölt, első betöltéskor (üres tárolóval) és a csomagok megjelenéséig semmilyen Google-domainre nem küld
+// kérést. A még régi kódú (lists.json nélküli) környezet kimarad: az élesen a release (D5) előtt ez a helyzet.
+const GOOGLE = /(^|\.)(google\.com|googleapis\.com|gstatic\.com|googleusercontent\.com)$/;
+for (const env of ['dev', 'prod']) {
+  test(`nincs Google-kérés (${env}): első betöltés a csomagok megjelenéséig`, async (t) => {
+    const ctx = await newContext();
+    const google = [];
+    ctx.on('request', (r) => { if (GOOGLE.test(new URL(r.url()).hostname)) google.push(r.url()); });
+    const page = await ctx.newPage();
+    try {
+      const root = env === 'dev' ? 'dev/' : BASE.pathname;
+      const lists = await page.request.get(url(`${root}lists.json`), { failOnStatusCode: false });
+      if (lists.status() === 404) { t.skip('ez a környezet még nem a lists.json-ból tölt (régi kód)'); return; }
+      if (lists.status() === 429) { t.skip('a GitHub Pages 429-et ad (túl sok kérés), nem ellenőrizhető'); return; }
+      await page.goto(url(root), { waitUntil: 'load' });
+      await page.locator('#listNav .nav-item').first().waitFor({ timeout: 20000 });
+      await page.waitForTimeout(1000);
+      assert.deepEqual(google, [], 'Google-domainre nem mehet kérés');
+    } finally {
+      await ctx.close();
+    }
+  });
 }

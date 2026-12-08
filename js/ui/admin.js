@@ -1,8 +1,8 @@
-// Szülői felület. A kártyacsomagok (a kódban: listák) csak olvashatók; forrásuk a Google táblázat,
-// tartalékként a repó lists.txt-je. Elrendezés: docs/kartyacsomagok-specifikacio.md.
+// Szülői felület. A kártyacsomagok (a kódban: listák) csak olvashatók; forrásuk a lists.json snapshot
+// (docs/lists-json-specifikacio.md). Elrendezés: docs/kartyacsomagok-specifikacio.md.
 
 import { GAPS, estimate, fmtNum, CARDS, LEVEL_LABELS, findEstimate, levelToDegree } from '../core/settings.js';
-import { nameKey, distinctItems } from '../core/items.js';
+import { distinctItems } from '../core/items.js';
 import { itemsOf } from '../core/selection.js';
 import { canFind, onlySentences, effectiveCards, PHONE_MAX_CARDS } from '../core/find.js';
 import { createPool, buildGrid } from '../core/grid.js';
@@ -35,7 +35,7 @@ export function createAdmin(el, app, act) {
   const dismissed = new Set();
 
   /* ---------- segédek ---------- */
-  const isSel = (l) => app.selected.includes(nameKey(l.name));
+  const isSel = (l) => app.selected.includes(l.id);
   const selected = () => app.lists.filter(isSel);
   const allMode = () => app.settings.source === 'all';
 
@@ -65,7 +65,7 @@ export function createAdmin(el, app, act) {
   function selMemoNow() {
     if (selMemo.lists !== app.lists || selMemo.selected !== app.selected || selMemo.filter !== off()) {
       const same = selMemo.lists === app.lists && selMemo.selected === app.selected;
-      const rowsAll = same ? selMemo.rowsAll : itemsOf(app.lists, app.selected, nameKey);
+      const rowsAll = same ? selMemo.rowsAll : itemsOf(app.lists, app.selected);
       const itemsAll = same ? selMemo.itemsAll : distinctItems(rowsAll);
       // NB-5a: a kijelölt csomagokban jelölt tétel mindenhol jelölt alakban látszik
       selMemo = { lists: app.lists, selected: app.selected, filter: off(), rowsAll, itemsAll,
@@ -112,8 +112,8 @@ export function createAdmin(el, app, act) {
     built.set(box, key);
     return true;
   }
-  /** A listák szerkezete (név, különböző tételek száma): ha ez nem változik, a listasáv elemei megmaradnak. */
-  const listsKey = () => app.lists.map((l) => l.name + SEP + shownItems(l).length).join(SEP2);
+  /** A csomagok szerkezete (azonosító, név, különböző tételek száma): ha ez nem változik, a listasáv elemei megmaradnak. */
+  const listsKey = () => app.lists.map((l) => l.id + SEP + l.name + SEP + shownItems(l).length).join(SEP2);
 
   /** Jelölőnégyzetes csomagsor (álló tablet és a telefonos lap). */
   function checkRow(l, rowClass, nameClass) {
@@ -122,7 +122,7 @@ export function createAdmin(el, app, act) {
     const name = document.createElement('span'); name.textContent = l.name;
     if (nameClass) name.className = nameClass;
     const cnt = document.createElement('span'); cnt.className = 'nav-count'; cnt.textContent = shownItems(l).length;
-    c.addEventListener('change', () => act.select(l.name));
+    c.addEventListener('change', () => act.select(l.id));
     lab.append(c, name, cnt); return lab;
   }
   /** A jelölőnégyzetek állapota a kijelölésből (a sorok a listák sorrendjében vannak). */
@@ -190,7 +190,7 @@ export function createAdmin(el, app, act) {
       const li = document.createElement('li');
       const b = document.createElement('button'); b.type = 'button'; b.className = 'nav-item';
       b.setAttribute('role', 'checkbox');
-      b.dataset.name = l.name;
+      b.dataset.pack = l.id;          // a csomag azonossága az id (lists-json 6.2), a név nem egyedi
       const box = document.createElement('span'); box.className = 'nav-box'; box.setAttribute('aria-hidden', 'true');
       box.append(tick());
       const name = document.createElement('span'); name.className = 'nav-name'; name.textContent = l.name;
@@ -333,10 +333,6 @@ export function createAdmin(el, app, act) {
       : app.listsState === 'ok' ? `Frissítve: ${when}`
       : t ? `Nincs kapcsolat · utoljára frissítve: ${when}` : '';
     el.refreshBtn.disabled = app.listsState === 'loading';
-    // F-L13: diszkrét jelzés, ha a csomagok a tartalék lists.txt-ből jöttek
-    const fb = app.kind === 'txt';
-    el.fallbackInfo.hidden = !fb;
-    if (fb) el.fallbackWhy.textContent = app.fallback || 'A táblázat a legutóbbi letöltéskor nem volt elérhető.';
   }
 
   function renderSettings() {
@@ -736,8 +732,8 @@ export function createAdmin(el, app, act) {
     e.preventDefault();             // ne jelöljön ki szöveget; a fókusz kézzel kerül a sorra
     if (b.hasPointerCapture?.(e.pointerId)) b.releasePointerCapture(e.pointerId);   // toll: implicit elfogás
     mouseDown = performance.now();
-    const on = act.select(b.dataset.name, { range: e.shiftKey });
-    el.listNav.querySelector(`.nav-item[data-name="${CSS.escape(b.dataset.name)}"]`)?.focus({ preventScroll: true });
+    const on = act.select(b.dataset.pack, { range: e.shiftKey });
+    el.listNav.querySelector(`.nav-item[data-pack="${CSS.escape(b.dataset.pack)}"]`)?.focus({ preventScroll: true });
     drag = { on, id: e.pointerId };
     document.addEventListener('pointermove', dragMove, true);
     document.addEventListener('pointerup', dragEnd, true);
@@ -748,7 +744,7 @@ export function createAdmin(el, app, act) {
     const r = el.sidebar.getBoundingClientRect();
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom || !e.buttons) { dragEnd(); return; }
     const b = rowAt(e.clientX, e.clientY);
-    if (b) act.paint(b.dataset.name, drag.on);
+    if (b) act.paint(b.dataset.pack, drag.on);
   }
   function dragEnd() {
     drag = null;
@@ -761,7 +757,7 @@ export function createAdmin(el, app, act) {
     if (!b) return;
     // egérrel a lenyomás már váltott; a billentyűzet (detail = 0) és az érintés itt vált
     if (e.detail > 0 && performance.now() - mouseDown < 3000) { mouseDown = -Infinity; return; }
-    act.select(b.dataset.name, { range: e.shiftKey && e.detail > 0 });
+    act.select(b.dataset.pack, { range: e.shiftKey && e.detail > 0 });
   });
   el.navNone.addEventListener('click', () => act.selectNone());
 

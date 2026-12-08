@@ -169,9 +169,9 @@ export function createProgressLog({ key, storage = probe(), now = () => Date.now
     /** A haladas.json betöltése után (a futó kört nem érinti). */
     setConfig(c) { cfg = c; },
 
-    /** Listaazonosság a most betöltött listákra (6.). */
+    /** Listaazonosság a most betöltött csomagokra (6.; lists-json 6.2: a csomag id-je packId-ként). */
     syncLists(lists) {
-      const r = reconcileLists(root.lists, lists.map((l) => ({ name: l.name, items: l.items })), { now: now(), newId });
+      const r = reconcileLists(root.lists, lists.map((l) => ({ ...(l.id !== undefined && { id: l.id }), name: l.name, items: l.items })), { now: now(), newId });
       root.lists = r.lists;
       save();
       return r.idOf;
@@ -183,11 +183,15 @@ export function createProgressLog({ key, storage = probe(), now = () => Date.now
      *   seq: a kör sorozata (indexek az items-be); a napló a kör pozícióit (i) használja
      */
     /** order: a sorrend módja a kör indulásakor (2.14, H-2): 'grouped' | 'mixed' */
-    beginRound({ seq, items, listNames, flashMs, gapMs, count, order = 'mixed' }) {
-      const ids = new Map(Object.entries(root.lists).map(([id, l]) => [nameKey(l.names.at(-1)), id]));
+    /** packs: a kör csomagjai ({ id, name }); a listarekord a packId szerint (lists-json 6.2). Régi hívás: listNames. */
+    beginRound({ seq, items, packs, listNames = [], flashMs, gapMs, count, order = 'mixed' }) {
+      const byPack = new Map(Object.entries(root.lists).filter(([, l]) => l.packId).map(([id, l]) => [l.packId, id]));
+      const byName = new Map(Object.entries(root.lists).map(([id, l]) => [nameKey(l.names.at(-1)), id]));
+      const refs = packs ? packs.map((p) => ({ name: p.name, id: byPack.get(p.id) || null }))
+        : listNames.map((n) => ({ name: n, id: byName.get(nameKey(n)) || null }));
       const round = {
         id: newId(), child: root.child, t0: now(), mode: 'read',
-        listNames: [...listNames], listIds: listNames.map((n) => ids.get(nameKey(n)) || null),
+        listNames: refs.map((r) => r.name), listIds: refs.map((r) => r.id),
         listHash: listHash(items), flashMs, gapMs, count, completed: false, abandonedAt: null, corrections: 0, folded: false, flashDwellDone: false,
         items: seq.map((k) => itemKey(items[k])), order: order === 'grouped' ? 'grouped' : 'mixed',
       };

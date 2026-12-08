@@ -103,3 +103,13 @@ for (const p of PAGES) {
 test('jogi tartalom: a felhasználási feltételek az impresszum alatt vannak', () => {
   assert.match(read('jogi/impresszum.md'), /^## Felhasználási feltételek$/m);
 });
+
+// docs/lists-json-specifikacio.md 7a, 8.: az app futás közben nem fordul a Google-höz (e2e/no-google.mjs),
+// ezért a tájékoztatóban a Google nem címzett; a címzettek száma a táblázat soraival egyezik.
+test('adatkezelési tájékoztató: a Google nem szerepel; két szolgáltató (GitHub, Umami)', () => {
+  const md = read('jogi/adatkezeles.md');
+  assert.doesNotMatch(md, /google/i);
+  assert.match(md, /két szolgáltatóhoz fordul/);
+  const rows = md.split('\n').filter((l) => /^\| (?!Szolgáltató|---)/.test(l));
+  assert.deepEqual(rows.map((r) => r.split('|')[1].trim()), ['GitHub, Inc. (GitHub Pages), USA', 'Umami Software, Inc. (Umami Cloud), USA']);
+});

@@ -96,10 +96,8 @@ test('forrás: mindig a táblázattal kezd, a lists.txt-t csak tartaléknak kér
   assert.deepEqual(asked, [SHEET_CSV_URL, TXT_URL]);
 });
 
-test('tárolt állapot: a cache fajtája; a régi forrás-kapcsoló értéke elvész', () => {
+test('tárolt állapot: a régi forrás-kapcsoló értéke elvész; parseByKind (a PR6-ig megmarad)', () => {
   assert.equal('listSource' in normalizeState({ listSource: 'txt' }), false);
-  assert.equal(normalizeState({ cache: { text: '# A', fetchedAt: 1 } }).cache.kind, 'txt', 'régi cache: lists.txt');
-  assert.equal(normalizeState({ cache: { text: 'A', fetchedAt: 1, kind: 'sheet' } }).cache.kind, 'sheet');
   assert.deepEqual(parseByKind('sheet', 'A\nx').lists, [{ name: 'A', items: ['x'] }]);
   assert.deepEqual(parseByKind('txt', '# A\nx').lists, [{ name: 'A', items: ['x'] }]);
 });

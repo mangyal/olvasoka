@@ -2,9 +2,16 @@
 // Tiszta modul (Node és böngésző). Az olvasó csak a fájl alakját ellenőrzi (típusok, séma-verzió);
 // a tartalmi szabályokat (4.) a lists-json.js validateSnapshot-ja nézi.
 //
-// Az app (PR4) a lists.json-t ezzel olvassa; az élesítés a dev.json-t.
+// Az app a lists.json-t ezzel olvassa (readSnapshot, snapshotLists); az élesítés a dev.json-t.
 
-import { art } from './items.js';
+import { art, cardLength } from './items.js';
+import { parseMarks } from './marks.js';
+
+/**
+ * A snapshot címe az appban. A deploy ebből ismeri fel a JSON-betöltős kódfát (docs/lists-json-specifikacio.md
+ * 12. pont): csak az a kódfa kap lists.json-t, amelynek snapshot.js-e ezt exportálja.
+ */
+export const LISTS_JSON = 'lists.json';
 
 /** A generátor által írt séma-verzió. */
 export const SCHEMA_VERSION = 1;
@@ -69,4 +76,39 @@ export function readSnapshot(text) {
   const p = shapeProblems(s);
   if (p.length) throw new Error(`A kártyacsomagok fájlja hibás: ${p.join('; ')}.`);
   return s;
+}
+
+/**
+ * @typedef {{ id: string, name: string, items: string[], marks?: Map<string, {start:number,end:number}[]>,
+ *   newLetters: string[], description: string|null }} Pack
+ */
+
+/**
+ * A snapshot csomagjai az app számára (6.1). A sorrend a snapshoté (= a táblázat oszlopsorrendje), az app
+ * nem rendez; az azonos nevű csomagok mind megmaradnak (az azonosság az id). A kártyák jelölése a mai
+ * módon válik le (parseMarks: a tétel a zárójelek nélküli alak, a jelölés a `marks` térképbe kerül).
+ * A hosszkorlát a közös cardLength (3.2). A hibás kártya (az import ezt már kiszűri) figyelmeztetéssel kimarad.
+ * newLetters és description betöltődik, de a felület még nem mutatja.
+ * @param {Snapshot} snap  readSnapshot után
+ * @returns {{ lists: Pack[], problems: string[], preset: string[] }}  preset: az alapból kijelölt csomagok id-je
+ */
+export function snapshotLists(snap) {
+  const problems = [];
+  const lists = snap.packs.map((p) => {
+    /** @type {Pack} */
+    const pack = { id: p.id, name: p.name, items: [], newLetters: [...p.newLetters], description: p.description };
+    for (const card of p.cards) {
+      const { text: item, marks } = parseMarks(card);
+      if (item === null || marks === null) { problems.push(`${p.name}: a „${card}” jelölése hibás, kimaradt.`); continue; }
+      const len = cardLength(item);
+      if (!len.ok) { problems.push(`${p.name}: a „${item}” túl hosszú (${len.length}/${len.max} betű), kimaradt.`); continue; }
+      pack.items.push(item);
+      if (marks.length) {
+        pack.marks ??= new Map();
+        if (!pack.marks.has(item)) pack.marks.set(item, marks);
+      }
+    }
+    return pack;
+  });
+  return { lists, problems, preset: snap.packs.filter((p) => p.default).map((p) => p.id) };
 }

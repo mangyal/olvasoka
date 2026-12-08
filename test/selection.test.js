@@ -48,7 +48,7 @@ test('kijelölés: egyeztetés a létező listákkal', () => {
 
 test('kijelölés: a kijelölt listák sorai, ismétlésekkel, a listák sorrendjében (2.14, S-2)', () => {
   const lists = [{ name: 'A', items: ['m', 'a', 'm'] }, { name: 'B', items: ['x'] }, { name: 'C', items: ['a', 'o'] }];
-  assert.deepEqual(itemsOf(lists, ['a', 'c'], (n) => n.toLowerCase()), ['m', 'a', 'm', 'a', 'o']);
+  assert.deepEqual(itemsOf(lists, ['a', 'c'], (l) => l.name.toLowerCase()), ['m', 'a', 'm', 'a', 'o']);
 });
 
 test('különböző tételek: itemKey szerint, első előfordulásuk sorrendjében (S-3)', () => {
@@ -58,9 +58,10 @@ test('különböző tételek: itemKey szerint, első előfordulásuk sorrendjéb
 });
 
 test('tárolt állapot: v2 → v3', () => {
-  assert.deepEqual(normalizeState({ v: 2, lastList: '45. oldal' }).lastLists, ['45. oldal']);
-  assert.deepEqual(normalizeState({ v: 3, lastLists: ['A', 3, 'B'] }).lastLists, ['A', 'B']);
-  assert.deepEqual(normalizeState(null), { v: 4, mode: 'read', settings: normalizeState(null).settings, find: { cards: 4, tasks: 10, level: 1 }, look: { color: 'none', mark: 'none' }, typeFilter: [], lastLists: [], hideHelp: false, tour: null, cache: null });
+  // a régi, név szerinti kijelölés azonosítóra alakításra vár (lists-json 6.2)
+  assert.deepEqual(normalizeState({ v: 2, lastList: '45. oldal' }).legacyLastLists, ['45. oldal']);
+  assert.deepEqual(normalizeState({ v: 3, lastLists: ['A', 3, 'B'] }).legacyLastLists, ['A', 'B']);
+  assert.deepEqual(normalizeState(null), { v: 4, mode: 'read', settings: normalizeState(null).settings, find: { cards: 4, tasks: 10, level: 1 }, look: { color: 'none', mark: 'none' }, typeFilter: [], lastPacks: [], legacyLastLists: [], hideHelp: false, tour: null, listsCache: null });
   assert.equal(normalizeState({ hideHelp: true }).hideHelp, true);
   assert.equal(normalizeState({ hideHelp: 'igen' }).hideHelp, false);
 });

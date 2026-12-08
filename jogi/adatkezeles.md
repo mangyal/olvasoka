@@ -1,6 +1,6 @@
 # Adatkezelési tájékoztató
 
-Hatályos: 2026. november 30-tól.
+Hatályos: 2026. december 8-tól.
 
 **Röviden:** az Olvasóka nem kér regisztrációt, és semmit nem tud a gyerekről. A gyakorlás adatai csak a te eszközödön vannak. Én csak névtelen használati statisztikát látok, például hogy hány kört játszottak az oldalon összesen.
 
@@ -22,12 +22,11 @@ Ezek az adatok nem kerülnek hozzám, és senki máshoz sem, ezért nem kérünk
 
 ## Mi megy ki az eszközödről?
 
-Amikor megnyitod az oldalt, a böngésződ három szolgáltatóhoz fordul. Mindhárom látja az IP-címedet és a böngésződ típusát, mert e nélkül nem tudná kiszolgálni a kérést.
+Amikor megnyitod az oldalt, a böngésződ két szolgáltatóhoz fordul. Mindkettő látja az IP-címedet és a böngésződ típusát, mert e nélkül nem tudná kiszolgálni a kérést.
 
 | Szolgáltató | Miért kell | Mit kap | Jogalap |
 | --- | --- | --- | --- |
 | GitHub, Inc. (GitHub Pages), USA | Innen töltődik be maga az oldal | IP-cím, böngészőadatok; a GitHub biztonsági naplóban rövid ideig megőrzi | Jogos érdek (GDPR 6. cikk (1) f)): az oldal működése |
-| Google Ireland Ltd. (Google Táblázatok) | Innen töltődnek le a kártyacsomagok | IP-cím, böngészőadatok | Jogos érdek: a tartalom betöltése |
 | Umami Software, Inc. (Umami Cloud), USA | Névtelen használati statisztika | IP-cím (csak az ország és a város megállapításához, nem tárolja), böngésző és eszköz típusa, megnyitott oldal, játékesemények | Jogos érdek: a program fejlesztése |
 
 ## Mi látszik a használati statisztikákban?
@@ -45,7 +44,7 @@ Az Umami nem használ sütit, és nem követ más weboldalakon.
 
 ## USA-ba kerülő adatok
 
-A GitHub és a Google részt vesz az EU–USA adatvédelmi keretrendszerben.
+A GitHub részt vesz az EU–USA adatvédelmi keretrendszerben.
 
 Az Umami esetében az adatok az EU-ban vannak.
 
