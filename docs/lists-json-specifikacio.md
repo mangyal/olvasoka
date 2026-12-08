@@ -345,7 +345,7 @@ Visszalépés:
 ## 12. Pontosítások (2026-12-08, PR3 / D1, Miklós jóváhagyásával)
 
 - **Adat-füstteszt PR4 előtt:** az import a `dev` kódfa saját `e2e/lists-data.mjs` szkriptjét futtatja. Ha a `dev` kódfa még nem JSON-betöltős, az import hibával áll meg, nincs commit. Ezért a D2 a PR4 és PR5 `dev`-be kerülése után jön (10.1 sorrendje; a 10.2 D2-megjegyzése ehhez igazítva).
-- **A füstteszt helye:** a workflow lépése a PR3-ban, maga a szkript (`e2e/lists-data.mjs`) a PR4-ben készül, mert csak a JSON-betöltővel ellenőrizhető.
+- **A füstteszt helye:** a workflow lépése a PR3-ban, maga a szkript (`e2e/lists-data.mjs`) a PR4-ben készül, mert csak a JSON-betöltővel ellenőrizhető. A workflow a dev snapshotot a dev kódfa gyökerébe másolja `lists.json`-ként, és a kódfában `node --test e2e/lists-data.mjs`-t futtat; a szkript ezt a fájlt szolgálja ki és ellenőrzi.
 - **JSON-betöltős kódfa jele (5.5):** a kódfa `js/core/snapshot.js`-e exportálja a `LISTS_JSON` konstanst (`'lists.json'`, a betöltő ezt tölti le). A PR4 adja hozzá. Enélkül a kódfa régi, nem kap snapshotot.
 - **Workflow-szintű hibakódok** (a PR1 kódjaihoz hasonlóan, a tesztek ezeket nézik): `NOT_CSV` (a letöltés nem CSV, pl. bejelentkező oldal), `NO_DEV_SNAPSHOT`, `NO_PREV_SNAPSHOT`, `NO_SNAPSHOT`, `UNSUPPORTED_SCHEMA`.
 - **A `lists-data` ruleset** (törlés és force push tiltva) kézi beállítás (Settings → Rules → Rulesets, cél: `refs/heads/lists-data`).
