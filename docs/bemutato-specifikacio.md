@@ -111,14 +111,17 @@ A sötétítésre kattintás semmit nem csinál, nem zárja be a bemutatót.
 
 ### 4.1 Mikor indul magától
 
+**Változott (2026-12-09):** magától csak akkor indul, ha a szülő a nyitóoldal Kipróbálom gombjával érkezett (`?indulas=bemutato`), üdvözlő ablak nélkül, rögtön az 1. lépéssel (docs/nyitooldal-specifikacio.md, 4.). Más érkezésnél a Súgó „Bemutató újra” gombjával indítható. A többi feltétel változatlan.
+
 Induláskor, ha mind igaz:
+- a nyitóoldal gombjával érkezett (docs/nyitooldal-specifikacio.md, 4.);
 - nincs tárolt `tour` állapot (5.);
 - a régi `hideHelp` nem `true` (aki eddig kikapcsolta a súgót, annak nem jelenik meg);
 - nem a Haladás nézettel nyílt az app (`#haladas…` cím);
 - az ablak legalább 320 × 256 px (a „túl kicsi képernyő” határa). Ha kisebb, a program vár, és ha egy átméretezés után belefér, akkor indul;
 - a listák betöltődtek (első `admin.render()` listákkal), vagy 3 másodperc eltelt.
 
-Ha a feltételek teljesülnek, először az üdvözlő ablak jelenik meg (10.), és a bemutató csak a „Mutasd meg” után indul.
+Ha a feltételek teljesülnek, a bemutató az 1. lépéstől indul. (Korábban először az üdvözlő ablak jelent meg, 10.; megszűnt.)
 
 Az eddigi induló `openHelp()` hívás megszűnik.
 
@@ -207,7 +210,9 @@ E2E:
 4. Megvalósítás: `js/core/tour.js` (tiszta logika, `test/tour.test.js`), `js/ui/tour.js`, `css/tour.css`; E2E: `e2e/app.mjs` és `e2e/layout.mjs` „bemutató” tesztjei.
 
 
-## 10. Üdvözlő ablak (1.2, 2026-11-17)
+## 10. Üdvözlő ablak (1.2, 2026-11-17) – elavult
+
+**Elavult (2026-12-09):** az üdvözlő ablak megszűnt, helyét a nyitóoldal (`/bemutatkozas/`) vette át, és a `welcome-choice` esemény sem létezik már. Az érvényes működés: docs/nyitooldal-specifikacio.md. Az alábbi leírás csak a korábbi állapotot rögzíti.
 
 Az automatikus indításkor (4.1) a bemutató előtt egy kis, középre igazított modális ablak (`#dlgWelcome`) jelenik meg, ami egy mondatban elmondja, mit lát az új felhasználó. A Súgó „Bemutató újra” gombja nem mutatja, rögtön a bemutatót indítja.
 

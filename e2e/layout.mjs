@@ -44,8 +44,10 @@ const IPAD_LAND = { viewport: { width: 1180, height: 820 }, hasTouch: true, isMo
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PHONE_LAND = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
 
-/** Új böngésző-környezet tárolt állapottal; a táblázat letiltva, a súgó nem nyílik magától. */
-async function open(opts, state = {}, { font } = {}) {
+/** Új böngésző-környezet tárolt állapottal; a táblázat letiltva, a súgó nem nyílik magától.
+ *  tour: a nyitóoldal Kipróbálom gombjával érkezik (?indulas=bemutato), így indul a bemutató, ha még nem látta
+ *  (docs/nyitooldal-specifikacio.md, 4.). A tárolt állapot miatt nincs átirányítás. */
+async function open(opts, state = {}, { font, tour = false } = {}) {
   const ctx = await browser.newContext({ serviceWorkers: 'block', ...opts });
   // a felület betűje system-ui: géppenként más (helyben pl. Inter, a CI Ubuntun DejaVu Sans); a tesztek ezzel rögzíthetik
   if (font) await ctx.addInitScript((f) => document.addEventListener('DOMContentLoaded', () => {
@@ -57,7 +59,7 @@ async function open(opts, state = {}, { font } = {}) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(base);
+  await page.goto(tour ? `${base}?indulas=bemutato` : base);
   await page.waitForFunction(() => !document.getElementById('startBtn').disabled, null, { timeout: 15000 });
   return { page, ctx, errors };
 }
@@ -532,7 +534,8 @@ test('Súgó: Adatvédelem rész a telepítési sor alatt, a szöveg szó szerin
   assert.equal(info.color, info.ink, 'a szövegszín, nem szürke');
   assert.notEqual(info.color, info.instColor);
   assert.equal(info.hGap, 20, '20 px felső térköz');
-  assert.deepEqual(info.legal, [['Adatkezelési tájékoztató', 'adatkezeles/'], ['Impresszum', 'impresszum/']]);
+  // a nyitóoldal is innen érhető el, ugyanabban a lapban (docs/nyitooldal-specifikacio.md, 5.)
+  assert.deepEqual(info.legal, [['Mi az Olvasóka?', 'bemutatkozas/'], ['Adatkezelési tájékoztató', 'adatkezeles/'], ['Impresszum', 'impresszum/']]);
   await ctx.close();
 });
 
@@ -1395,19 +1398,9 @@ for (const [name, opts, list] of [
   ['844×390 (fekvő telefon)', PHONE_LAND, 'listsBtn'],
 ]) {
   test(`bemutató ${name}: minden lépésben a buborék teljesen látszik, nem takarja a célelemet, a célelem kattintható`, async () => {
-    const { page, ctx, errors } = await open(opts, { hideHelp: false });
-    // üdvözlő ablak (10.): az ablakon belül, a gombok legalább 44 px magasak
-    await page.waitForSelector('#dlgWelcome[open]');
-    const wb = await page.$eval('#dlgWelcome', (d) => d.getBoundingClientRect().toJSON());
-    assert.ok(wb.left >= 0 && wb.top >= 0 && wb.right <= opts.viewport.width + 0.5 && wb.bottom <= opts.viewport.height + 0.5,
-      `az üdvözlő ablak az ablakon belül (${JSON.stringify(wb)})`);
-    // csak a két gomb, ✕ nincs (2026-11-19)
-    assert.deepEqual(await page.$$eval('#dlgWelcome button', (bs) => bs.map((b) => b.id)), ['welcomeTour', 'welcomeSkip']);
-    for (const id of ['#welcomeTour', '#welcomeSkip']) {
-      const h = await page.$eval(id, (e) => e.getBoundingClientRect().height);
-      assert.ok(h >= 44, `${id} legalább 44 px magas`);
-    }
-    await page.click('#welcomeTour');
+    const { page, ctx, errors } = await open(opts, { hideHelp: false }, { tour: true });
+    // a nyitóoldal gombjával érkezve a bemutató üdvözlő ablak nélkül indul (docs/nyitooldal-specifikacio.md, 4.)
+    assert.equal(await page.$('#dlgWelcome'), null, 'nincs üdvözlő ablak');
     await page.waitForSelector('.tour-bubble:not([hidden])');
     assert.equal(await firstListTarget(page), list, 'az 1. lépés célelme az elrendezés szerint');
     for (let n = 1; n <= 4; n++) {
@@ -1436,8 +1429,7 @@ for (const [name, opts, list] of [
 }
 
 test('bemutató: átméretezéskor a célelem és a szöveg az új elrendezéshez igazodik', async () => {
-  const { page, ctx } = await open(DESKTOP, { hideHelp: false });
-  await page.click('#welcomeTour');
+  const { page, ctx } = await open(DESKTOP, { hideHelp: false }, { tour: true });
   await page.waitForSelector('.tour-bubble:not([hidden])');
   assert.match(await page.textContent('#tourText'), /^Válaszd ki a kártyacsomagokat/);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1449,8 +1441,7 @@ test('bemutató: átméretezéskor a célelem és a szöveg az új elrendezéshe
 });
 
 test('bemutató: a túl kicsi képernyő (320 × 256 alatt) alatt nem látszik', async () => {
-  const { page, ctx } = await open(DESKTOP, { hideHelp: false });
-  await page.click('#welcomeTour');
+  const { page, ctx } = await open(DESKTOP, { hideHelp: false }, { tour: true });
   await page.waitForSelector('.tour-bubble:not([hidden])');
   await page.setViewportSize({ width: 1270, height: 240 });
   assert.ok(await shown(page, '#tooSmall'));
@@ -1461,15 +1452,13 @@ test('bemutató: a túl kicsi képernyő (320 × 256 alatt) alatt nem látszik',
 });
 
 test('bemutató: 320 × 400 alatti, de a minimumnál nagyobb ablakban is magától indul (döntés 2026-11-13)', async () => {
-  const { page, ctx } = await open({ ...PHONE_LAND, viewport: { width: 568, height: 320 } }, { hideHelp: false });
-  await page.click('#welcomeTour');
+  const { page, ctx } = await open({ ...PHONE_LAND, viewport: { width: 568, height: 320 } }, { hideHelp: false }, { tour: true });
   await page.waitForSelector('.tour-bubble:not([hidden])');
   await ctx.close();
 });
 
 test('bemutató 1024×600: az 1. lépés a teljes Kártyacsomagok oszlopot emeli ki, és nem görgeti le', async () => {
-  const { page, ctx } = await open(SMALL, { hideHelp: false });
-  await page.click('#welcomeTour');
+  const { page, ctx } = await open(SMALL, { hideHelp: false }, { tour: true });
   await page.waitForSelector('.tour-bubble:not([hidden])');
   await page.waitForTimeout(260);
   const st = await page.evaluate(() => {
@@ -1916,10 +1905,8 @@ test('kártya: a szülői felületen, a Súgóban, a bemutatóban, játék közb
 
   for (const opts of [DESKTOP, PHONE]) {
     const name = opts === DESKTOP ? 'asztal' : 'telefon';
-    const { page, ctx, errors } = await open(opts, { hideHelp: false });
-    await page.waitForSelector('#dlgWelcome[open]');
-    await check(page, `${name}: üdvözlő ablak, Súgó és Így játsszátok (rejtve is)`);
-    await page.click('#welcomeTour');
+    const { page, ctx, errors } = await open(opts, { hideHelp: false }, { tour: true });
+    await check(page, `${name}: Súgó és Így játsszátok (rejtve is)`);
     await page.waitForSelector('.tour-bubble:not([hidden])');
     for (let n = 1; n <= 4; n++) {
       await page.waitForTimeout(260);
@@ -1963,9 +1950,10 @@ test('kártya: a szülői felületen, a Súgóban, a bemutatóban, játék közb
 // ================= Jogi oldalak (docs/jogi-szovegek-specifikacio.md) =================
 
 /** Jogi oldal megnyitása (a szöveg a jogi/*.md-ből töltődik). */
-async function openLegal(opts, path, { route } = {}) {
+async function openLegal(opts, path, { route, appState = null } = {}) {
   const ctx = await browser.newContext({ serviceWorkers: 'block', ...opts });
   if (route) await ctx.route(route, (r) => r.fulfill({ status: 404, body: '' }));
+  if (appState) await ctx.addInitScript(([k, s]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(s)); }, [KEY, appState]);
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -2010,8 +1998,16 @@ test('jogi oldal: ha a szöveg nem tölthető be, hibaüzenet és újrapróbál�
   await ctx.close();
 });
 
-test('jogi oldal: a vissza link az appba visz, a lábléc a másik oldalra', async () => {
+test('jogi oldal: friss böngészőben a vissza link a nyitóoldalra visz, ahogy a / is (docs/nyitooldal-specifikacio.md, 3.1)', async () => {
   const { page, ctx } = await openLegal(DESKTOP, 'impresszum/');
+  await page.click('.jogi-back');
+  await page.waitForURL(`${base}bemutatkozas/`);
+  await page.locator('h1').waitFor();
+  await ctx.close();
+});
+
+test('jogi oldal: a vissza link az appba visz, a lábléc a másik oldalra', async () => {
+  const { page, ctx } = await openLegal(DESKTOP, 'impresszum/', { appState: { v: 4, hideHelp: true } });
   await page.click('.jogi-foot a');
   await page.waitForURL(/\/adatkezeles\/$/);
   await page.waitForFunction(() => !document.getElementById('jogi').hasAttribute('aria-busy'));
@@ -2086,5 +2082,115 @@ test('jogi linkek: a linkre kattintva a jogi oldal nyílik', async () => {
   await page.waitForURL(/\/adatkezeles\/$/);
   await page.waitForFunction(() => !document.getElementById('jogi').hasAttribute('aria-busy'));
   assert.equal((await page.textContent('#jogi h1')).trim(), 'Adatkezelési tájékoztató');
+  await ctx.close();
+});
+
+/* ---------- Nyitóoldal (docs/nyitooldal-specifikacio.md): asztali, telefon álló és fekvő ---------- */
+const LANDING_SIZES = [
+  ['asztali 1440×900', { viewport: { width: 1440, height: 900 } }, true],
+  ['telefon álló 390×844', PHONE, false],
+  ['telefon fekvő 844×390', PHONE_LAND, true],
+  ['legkisebb 320×256', { viewport: { width: 320, height: 256 }, hasTouch: true, isMobile: true }, false],
+];
+async function openLanding(opts, { umami = false, session = null } = {}) {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', ...opts });
+  // statisztika: a dev config kap egy webhely-azonosítót, az Umami szkriptet egy hamis változat váltja ki,
+  // ami az eseményeket a munkamenetbe írja (a navigáció után is olvasható)
+  if (umami) {
+    await ctx.route('**/js/core/config.js', async (r) => {
+      const body = (await readFile(join(ROOT, 'js/core/config.js'), 'utf8'))
+        .replace(/dev: Object\.freeze\(\{ websiteId: '' \}\)/, "dev: Object.freeze({ websiteId: '00000000-0000-4000-8000-000000000000' })");
+      await r.fulfill({ body, contentType: 'text/javascript' });
+    });
+    await ctx.route('https://cloud.umami.is/**', (r) => r.fulfill({ contentType: 'text/javascript', body:
+      "window.umami={track:(n,d)=>{const a=JSON.parse(sessionStorage.getItem('ev')||'[]');a.push([n,d]);sessionStorage.setItem('ev',JSON.stringify(a));}};" }));
+  } else {
+    await ctx.route('https://cloud.umami.is/**', (r) => r.abort());
+  }
+  if (session) await ctx.addInitScript((s) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('olvasoka-dev_nyito', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(session));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${base}bemutatkozas/`);
+  await page.locator('h1').waitFor();
+  return { page, ctx, errors };
+}
+const events = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('ev') || '[]'));
+
+for (const [name, opts, headerCta] of LANDING_SIZES) {
+  test(`nyitóoldal, ${name}: nincs vízszintes görgetés, a gombok elérhetők, a fejléc gombja ${headerCta ? 'látszik' : 'rejtve'}`, async () => {
+    const { page, ctx, errors } = await openLanding(opts);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'vízszintes görgetés');
+    assert.equal((await page.textContent('h1')).trim(), 'Gyakoroljátok együtt az olvasást!');
+    assert.equal(await page.isVisible('.lp-cta-hdr'), headerCta);
+    for (const place of ['hero', 'footer', ...(headerCta ? ['header'] : [])]) {
+      const r = await page.$eval(`a[data-place="${place}"]`, (a) => ({ h: a.getBoundingClientRect().height, href: a.getAttribute('href') }));
+      assert.ok(r.h >= 44, `${place}: ${r.h}px`);
+      assert.equal(r.href, '../?indulas=bemutato');
+    }
+    const small = await page.$$eval('.lp a', (as) => as.filter((a) => a.offsetParent && a.getBoundingClientRect().height < 20).map((a) => a.textContent.trim()));
+    assert.deepEqual(small.filter((t) => !['Adatkezelési tájékoztató', 'Impresszum'].includes(t)), [], 'apró link');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+}
+
+test('nyitóoldal: csökkentett mozgásnál az animáció áll, a ma-mi állókép látszik a vonalzóval (9.)', async () => {
+  const { page, ctx } = await openLanding({ ...PHONE, reducedMotion: 'reduce' });
+  const st = await page.evaluate(() => {
+    const op = (s) => getComputedStyle(document.querySelector(s)).opacity;
+    return { anim: getComputedStyle(document.querySelector('.oa-i4')).animationName, i4: op('.oa-i4'), i0: op('.oa-i0'), start: op('.oa-start'), c2: op('.oa-c2'), c1: op('.oa-c1') };
+  });
+  assert.deepEqual(st, { anim: 'none', i4: '1', i0: '0', start: '0', c2: '1', c1: '0' });
+  await ctx.close();
+});
+
+test('nyitóoldal: mozgással a Felolvasás-animáció fut (15 mp-es ciklus)', async () => {
+  const { page, ctx } = await openLanding({ viewport: { width: 1440, height: 900 } });
+  assert.equal(await page.$eval('.oa-i4', (e) => getComputedStyle(e).animationName), 'oa-i4');
+  assert.equal(await page.$eval('.oa-i4', (e) => getComputedStyle(e).animationDuration), '15s');
+  await ctx.close();
+});
+
+test('nyitóoldal: devben DEV jelzés, mint az appban (9.)', async () => {
+  const { page, ctx } = await openLanding({ viewport: { width: 1440, height: 900 } });
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.env), 'dev');
+  assert.ok(await page.isVisible('#lpEnv'));
+  assert.match(await page.title(), /^Olvasóka DEV · /);
+  await ctx.close();
+});
+
+test('nyitóoldal: landing-view a betöltéskor, az átirányítás jelzője egyszer számít; a betöltés ideje a munkamenetbe kerül (7.)', async () => {
+  const { page, ctx } = await openLanding({ viewport: { width: 1440, height: 900 } }, { umami: true, session: { redirected: true } });
+  await page.waitForFunction(() => sessionStorage.getItem('ev'));
+  assert.deepEqual(await events(page), [['landing-view', { redirected: true }]]);
+  const s = await page.evaluate(() => JSON.parse(sessionStorage.getItem('olvasoka-dev_nyito')));
+  assert.equal(s.redirected, false);
+  assert.ok(Number.isFinite(s.at) && Math.abs(Date.now() - s.at) < 60000);
+  await page.reload();
+  await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('ev')).length === 2);
+  assert.deepEqual((await events(page))[1], ['landing-view', { redirected: false }], 'az újratöltés nem átirányítás');
+  await ctx.close();
+});
+
+for (const [place, opts] of [['hero', PHONE], ['header', { viewport: { width: 1440, height: 900 } }], ['footer', PHONE_LAND]]) {
+  test(`nyitóoldal: Kipróbálom (${place}) → landing-cta, és az app nyílik`, async () => {
+    const { page, ctx } = await openLanding(opts, { umami: true });
+    await page.waitForFunction(() => sessionStorage.getItem('ev'));
+    await page.click(`a[data-place="${place}"]`);
+    await page.waitForURL((u) => u.pathname === '/');
+    await page.locator('#admin').waitFor();
+    assert.deepEqual((await events(page)).filter(([n]) => n.startsWith('landing-')),
+      [['landing-view', { redirected: false }], ['landing-cta', { place }]]);
+    await ctx.close();
+  });
+}
+
+test('nyitóoldal: a jogi linkek a jogi oldalakra visznek', async () => {
+  const { page, ctx } = await openLanding({ viewport: { width: 1440, height: 900 } });
+  await page.click('.lp-foot a[href="../impresszum/"]');
+  await page.waitForURL(/\/impresszum\/$/);
+  await page.waitForFunction(() => !document.getElementById('jogi').hasAttribute('aria-busy'));
+  assert.equal((await page.textContent('#jogi h1')).trim(), 'Impresszum');
   await ctx.close();
 });

@@ -2,17 +2,20 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
+<!-- Új böngészőn átirányít a nyitóoldalra, a felület megjelenése előtt (docs/nyitooldal-specifikacio.md, 3.) -->
+<script src="js/nyito.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Olvasóka</title>
 <meta name="description" content="Meixner-féle olvasásgyakorló elsősöknek. Betűk, szótagok és szavak, regisztráció nélkül.">
-<!-- Linkelőnézet (Messenger, Facebook, Viber stb.): Open Graph. A kép csak abszolút URL-lel működik. -->
+<!-- Linkelőnézet (Messenger, Facebook, Viber stb.): Open Graph. A kép csak abszolút URL-lel működik. A szöveg a nyitóoldalé
+     (bemutatkozas/), mert az előnézet nem futtat szkriptet: az olvasoka.hu link ezekből a címkékből készül. -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Olvasóka">
 <meta property="og:locale" content="hu_HU">
-<meta property="og:url" content="https://mangyal.github.io/olvasoka/">
-<meta property="og:title" content="Olvasóka">
-<meta property="og:description" content="Meixner-féle olvasásgyakorló elsősöknek. Betűk, szótagok és szavak, regisztráció nélkül.">
-<meta property="og:image" content="https://mangyal.github.io/olvasoka/img/icons/icon-512.png">
+<meta property="og:url" content="https://olvasoka.hu/">
+<meta property="og:title" content="Gyakoroljátok együtt az olvasást!">
+<meta property="og:description" content="Az Olvasóka egy közös program a gyerekkel: ő hangosan olvas, te mellette ülsz és segítesz. A Meixner-módszer sorrendjében haladtok, ahogy az iskolában.">
+<meta property="og:image" content="https://olvasoka.hu/img/icons/icon-512.png">
 <meta property="og:image:width" content="512">
 <meta property="og:image:height" content="512">
 <meta property="og:image:alt" content="Olvasóka ikon">
@@ -398,24 +401,12 @@
   <p class="muted help-install">Telepítve teljes képernyőn, internet nélkül is fut. iPhone/iPad: Safari › Megosztás › Főképernyőhöz adás. Android: Chrome › Telepítés.</p>
   <h3 id="helpPrivacyH">Adatvédelem</h3>
   <p class="help-privacy">A program névtelen használati statisztikát küld, például hogy hány kört játszotok, melyik játékkal, melyik csomagokból, és mennyi idő után indul az első kör. Sütit nem használ, regisztráció nincs. A gyerekről, a kártyákról és a haladásról semmi nem hagyja el ezt a készüléket.</p>
-  <p class="help-legal"><a href="adatkezeles/">Adatkezelési tájékoztató</a><a href="impresszum/">Impresszum</a></p>
+  <p class="help-legal"><a href="bemutatkozas/">Mi az Olvasóka?</a><a href="adatkezeles/">Adatkezelési tájékoztató</a><a href="impresszum/">Impresszum</a></p>
   <div class="dlg-actions help-actions">
     <button type="button" class="btn-text help-font" id="fontBtn">Betűteszt</button>
     <button type="button" class="btn btn-secondary" id="tourAgain">Bemutató újra</button>
     <button type="button" class="btn btn-primary" data-close autofocus>Kezdjük</button>
   </div>
-</dialog>
-
-<!-- Üdvözlő ablak az első indításkor, a bemutató előtt (docs/bemutato-specifikacio.md 10.) -->
-<dialog id="dlgWelcome" class="dlg-welcome" aria-labelledby="welcomeH" aria-describedby="welcomeText">
-  <img class="welcome-icon" src="img/icons/icon.svg" alt="" width="56" height="56">
-  <h2 id="welcomeH">Szia! Ez az Olvasóka.</h2>
-  <p id="welcomeText">Olvasásgyakorlás elsősöknek a Meixner-módszer alapján, együtt a szülővel. Ti választjátok ki, mit gyakoroltok. A gyerek olvas, te figyelsz.</p>
-  <div class="welcome-actions">
-    <button type="button" class="btn btn-primary" id="welcomeTour" autofocus>Mutasd meg 30 mp-ben</button>
-    <button type="button" class="btn-text" id="welcomeSkip">Kihagyom, kezdjük</button>
-  </div>
-  <p class="muted welcome-note">Nincs regisztráció, azonnal kezdhetitek.</p>
 </dialog>
 
 <dialog id="dlgFont" aria-labelledby="fontH">

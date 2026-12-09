@@ -15,22 +15,25 @@ A fejlesztő lássa, hogyan használják a programot (hány kör, melyik játék
 
 ## 3. Események
 
-Az oldalmegtekintést az Umami magától rögzíti, a jogi oldalakét (`/impresszum/`, `/adatkezeles/`) is (docs/jogi-szovegek-specifikacio.md). Ezen felül:
+Az oldalmegtekintést az Umami magától rögzíti, a jogi oldalakét (`/impresszum/`, `/adatkezeles/`) és a nyitóoldalét (`/bemutatkozas/`) is (docs/jogi-szovegek-specifikacio.md, docs/nyitooldal-specifikacio.md). A szkript betöltése előtt küldött események sorban várnak, és a betöltéskor mennek ki (legfeljebb 20). Ezen felül:
 
 | Esemény | Mikor | Adatok |
 |---|---|---|
 | `round-start` | kör indul | `game` (`read` / `find`), `round` (a kör sorszáma az oldal betöltése óta), `lists` (a kijelölt listák nevei ` \| `-vel, vagy `(összes lista)`), `listCount`, `colorMode` (`none` / `sound`), `markMode` (`none` / `outline`), `filtered` (a tételszűrő kizárt-e tételt a körből; docs/megjelenes-specifikacio.md N-3); Felolvasás: `count`, `flashMs`, `mixed`; Keresd meg!: `cards` (ténylegesen mutatott), `tasks`, `level` |
 | `round-end` | kör vége vagy kilépés közben | `game`, `round`, `completed` (`false`: kilépett a kör közben) |
 | `reward-pick` | a gyerek jutalomjátékot választ | `reward` (`lufi` / `panda`), `round` |
-| `tour-end` | az Első lépések bemutató vége (csak ha a „Mutasd meg”-gel vagy a Súgóból elindult) | `result` (`done` / `skipped`) |
-| `welcome-choice` | döntés az üdvözlő ablakban (első indítás, a bemutató előtt) | `choice` (`tour`: „Mutasd meg”, `skip`: „Kihagyom, kezdjük” vagy bezárás), `via` (`button` / `close`: Esc vagy a háttérre kattintás) |
+| `tour-end` | az Első lépések bemutató vége (ha a nyitóoldal Kipróbálom gombjával érkezve vagy a Súgóból elindult) | `result` (`done` / `skipped`) |
 | `progress-open` | a Haladás nézet megnyílik | nincs |
-| `first-round` | a készüléken legelőször induló kör, a `round-start` előtt (docs/kartyacsomagok-specifikacio.md, 7.) | `sec` (egész másodperc az oldal betöltésétől az Indításig), `firstVisit` (ez az oldalbetöltés volt a készüléken az első), `welcome` (`tour` / `skip` / `none`: ebben a betöltésben nem jelent meg), `tour` (`done` / `skipped` / `none`, ebben a betöltésben), `game` (`read` / `find`) |
+| `landing-view` | a nyitóoldal betöltésekor (docs/nyitooldal-specifikacio.md, 7.) | `redirected` (igaz: az appból irányítottuk át; újratöltéskor már hamis) |
+| `landing-cta` | Kipróbálom kattintás a nyitóoldalon | `place` (`header` / `hero` / `footer`) |
+| `first-round` | a készüléken legelőször induló kör, a `round-start` előtt (docs/kartyacsomagok-specifikacio.md, 7.) | `sec` (egész másodperc az oldal betöltésétől az Indításig), `firstVisit` (ez az oldalbetöltés volt a készüléken az első), `entry` (`landing`: ebben a munkamenetben a nyitóoldal gombjával érkezett, ekkor a `sec` a nyitóoldal betöltésétől számít; `direct`: másként; docs/nyitooldal-specifikacio.md, 7.), `tour` (`done` / `skipped` / `none`, ebben a betöltésben), `game` (`read` / `find`) |
 | `practice-day` | készülékenként naponta legfeljebb egyszer, a nap első végigment köre (`round-end`, `completed: true`) előtt (docs/visszateres-specifikacio.md) | `cohort_week`, `day_n`, `days_since_first`, `gap`, `prev_day_rounds`, `game`, `origin`: mind sávos szöveg, dátum és azonosító nincs |
+
+Megszűnt esemény: `welcome-choice` (2026-12-09, az üdvözlő ablakkal együtt; docs/nyitooldal-specifikacio.md). A nyitóoldal élesítésének napját itt kell felírni, mert a `first-round` `sec` értéke attól kezdve nem vethető össze a korábbiakkal: _(kiadáskor kitöltendő)_.
 
 A `first-round` két helyi jelzője a `<storageKey>_elsokor` kulcsban van (`seen`: az első betöltés ideje, `sent`: elment). Ha a készüléken már van Olvasóka adat (beállítás vagy haladás), amikor a jelzők még nincsenek, a `sent` küldés nélkül igazra áll. Tárolás nélkül nincs esemény. Elemzés: a `firstVisit: true` esetek mediánja; a 30 percnél hosszabbak a „később visszatért” csoport.
 
-Bővítés: új esemény a `js/main.js`-ben a `stats.track(név, adatok)` hívással. Az adat csak szám, logikai érték vagy szöveg lehet (a szöveg legfeljebb 500 karakter, a `js/data/analytics.js` vágja). A `test/analytics.test.js` felsorolja a megengedett eseményneveket: új esemény esetén ott is bővíteni kell, és ellenőrizni, hogy tétel nem kerül bele.
+Bővítés: új esemény a `js/main.js`-ben (a nyitóoldalé a `js/bemutatkozas.js`-ben) a `stats.track(név, adatok)` hívással. Az adat csak szám, logikai érték vagy szöveg lehet (a szöveg legfeljebb 500 karakter, a `js/data/analytics.js` vágja). A `test/analytics.test.js` felsorolja a megengedett eseményneveket: új esemény esetén ott is bővíteni kell, és ellenőrizni, hogy tétel nem kerül bele.
 
 ## 4. Beállítás
 

@@ -43,9 +43,10 @@ test('első kör: sérült tárolt jelző újnak számít', () => {
 });
 
 test('első kör: az adatok egész másodperc, és csak a megengedett mezők (tétel nincs)', () => {
-  const d = firstRoundData({ ms: 41_600.4, firstVisit: true, welcome: 'tour', tour: 'done', game: 'read' });
-  assert.deepEqual(d, { sec: 42, firstVisit: true, welcome: 'tour', tour: 'done', game: 'read' });
-  assert.equal(firstRoundData({ ms: -5, firstVisit: false, welcome: 'none', tour: 'none', game: 'find' }).sec, 0);
+  const d = firstRoundData({ ms: 41_600.4, firstVisit: true, entry: 'landing', tour: 'done', game: 'read' });
+  assert.deepEqual(d, { sec: 42, firstVisit: true, entry: 'landing', tour: 'done', game: 'read' });
+  assert.equal(firstRoundData({ ms: -5, firstVisit: false, entry: 'direct', tour: 'none', game: 'find' }).sec, 0);
+  assert.equal('welcome' in d, false, 'nincs üdvözlő ablak (docs/nyitooldal-specifikacio.md, 7.)');
 });
 
 test('első kör: a főprogram a round-start előtt küldi, mindkét játékban', () => {

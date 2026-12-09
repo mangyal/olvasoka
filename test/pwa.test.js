@@ -28,7 +28,8 @@ test('pwa: minden program-fájl a tárolólistán van (offline induláshoz)', ()
 
 test('pwa: manifest és ikonok', () => {
   const m = JSON.parse(read('manifest.webmanifest'));
-  assert.equal(m.start_url, './'); assert.equal(m.scope, './');
+  // a telepített app nem kerül a nyitóoldalra; az id a régi start_url, így a meglévő telepítések megmaradnak (docs/nyitooldal-specifikacio.md, 3.1, 10.)
+  assert.equal(m.start_url, './?indulas=app'); assert.equal(m.id, './'); assert.equal(m.scope, './');
   assert.ok(m.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'), 'maskable 512');
   assert.ok(m.icons.some((i) => i.sizes === '192x192'), '192');
   for (const i of m.icons) assert.ok(existsSync(join(root, i.src)), `ikon hiányzik: ${i.src}`);

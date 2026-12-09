@@ -60,11 +60,13 @@ for (const [env, host] of [['dev', 'localhost'], ['prod', '127.0.0.2']]) {
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     try {
-      // első betöltés üres tárolóval: üdvözlő ablak
+      // első betöltés üres tárolóval: a nyitóoldal, onnan a Kipróbálom a bemutatóval, amit kihagy (docs/nyitooldal-specifikacio.md)
       await page.goto(base);
+      await page.waitForURL((u) => u.pathname === '/bemutatkozas/');
       assert.equal(await page.evaluate(() => document.documentElement.dataset.env || 'prod'), env, `a ${env} környezet fut`);
-      await page.locator('#dlgWelcome').waitFor({ state: 'visible' });
-      await page.click('#welcomeSkip');
+      await page.click('a[data-place="hero"]');
+      await page.locator('.tour-bubble').waitFor({ state: 'visible' });
+      await page.keyboard.press('Escape');
       await page.locator('#listNav .nav-item').first().waitFor();
 
       // egy teljes Felolvasás kör (kézi léptetés, 2 kártya), a jutalomválasztó, egy jutalomjáték, vissza
@@ -95,10 +97,10 @@ for (const [env, host] of [['dev', 'localhost'], ['prod', '127.0.0.2']]) {
       await page.keyboard.press('Escape');
       await page.locator('#admin').waitFor({ state: 'visible' });
 
-      // Haladás és a két jogi oldal
+      // Haladás, a két jogi oldal és a nyitóoldal
       await page.goto(`${base}#haladas`);
       await page.waitForTimeout(500);
-      for (const dir of ['impresszum', 'adatkezeles']) {
+      for (const dir of ['impresszum', 'adatkezeles', 'bemutatkozas']) {
         await page.goto(`${base}${dir}/`);
         await page.locator('h1').waitFor();
       }
