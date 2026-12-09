@@ -28,9 +28,10 @@ const tabbable = (n) => n.matches(TABBABLE) && !n.disabled && n.tabIndex >= 0 &&
 /**
  * el: a main.js elem-proxyja (#admin, #haladas, #helpBtn és a célelemek).
  * opts.minDays(): a haladas.json min_nap értéke;
- * opts.onEnd(how): 'done' | 'skipped' – a tárolás a hívóé.
+ * opts.onStart(via): a bemutató elindult, és megjelent az 1. lépés; futás közbeni újraindításkor nem hívódik.
+ * opts.onEnd(how, step): how: 'done' | 'skipped'; step: a befejezéskor látható lépés. A tárolás a hívóé.
  */
-export function createTour(el, { minDays = () => 3, onEnd = () => {} } = {}) {
+export function createTour(el, { minDays = () => 3, onStart = () => {}, onEnd = () => {} } = {}) {
   let step = 0;                 // 0: nem fut
   let visible = false;          // a rétegek látszanak-e (alsó lap, Haladás nézet alatt nem)
   let targetId = null, target = null;
@@ -193,21 +194,24 @@ export function createTour(el, { minDays = () => 3, onEnd = () => {} } = {}) {
   }
 
   /* ---------- indítás és befejezés ---------- */
-  function start() {
+  /** via: honnan indult ('landing' | 'help'); a statisztikának megy tovább (docs/analitika-specifikacio.md, 3.1). */
+  function start(via) {
     hideToast();
-    if (step) { go(1); return; }
+    if (step) { go(1); return; }    // futás közben: vissza az 1. lépésre, új indulás nélkül
     listen(true);
     go(1);
+    onStart(via);
   }
 
   function end(how) {
     if (!step) return;
+    const at = step;
     step = 0; targetId = null; target = null; toHaladas = false;
     listen(false);
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     setVisible(false);
-    onEnd(how);
+    onEnd(how, at);
     if (how === 'skipped') {
       showToast();
       el.helpBtn.focus({ preventScroll: true });
