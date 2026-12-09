@@ -2088,3 +2088,113 @@ test('jogi linkek: a linkre kattintva a jogi oldal nyílik', async () => {
   assert.equal((await page.textContent('#jogi h1')).trim(), 'Adatkezelési tájékoztató');
   await ctx.close();
 });
+
+/* ---------- Nyitóoldal (docs/nyitooldal-specifikacio.md): asztali, telefon álló és fekvő ---------- */
+const LANDING_SIZES = [
+  ['asztali 1440×900', { viewport: { width: 1440, height: 900 } }, true],
+  ['telefon álló 390×844', PHONE, false],
+  ['telefon fekvő 844×390', PHONE_LAND, true],
+  ['legkisebb 320×256', { viewport: { width: 320, height: 256 }, hasTouch: true, isMobile: true }, false],
+];
+async function openLanding(opts, { umami = false, session = null } = {}) {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', ...opts });
+  // statisztika: a dev config kap egy webhely-azonosítót, az Umami szkriptet egy hamis változat váltja ki,
+  // ami az eseményeket a munkamenetbe írja (a navigáció után is olvasható)
+  if (umami) {
+    await ctx.route('**/js/core/config.js', async (r) => {
+      const body = (await readFile(join(ROOT, 'js/core/config.js'), 'utf8'))
+        .replace(/dev: Object\.freeze\(\{ websiteId: '' \}\)/, "dev: Object.freeze({ websiteId: '00000000-0000-4000-8000-000000000000' })");
+      await r.fulfill({ body, contentType: 'text/javascript' });
+    });
+    await ctx.route('https://cloud.umami.is/**', (r) => r.fulfill({ contentType: 'text/javascript', body:
+      "window.umami={track:(n,d)=>{const a=JSON.parse(sessionStorage.getItem('ev')||'[]');a.push([n,d]);sessionStorage.setItem('ev',JSON.stringify(a));}};" }));
+  } else {
+    await ctx.route('https://cloud.umami.is/**', (r) => r.abort());
+  }
+  if (session) await ctx.addInitScript((s) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('olvasoka-dev_nyito', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(session));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${base}bemutatkozas/`);
+  await page.locator('h1').waitFor();
+  return { page, ctx, errors };
+}
+const events = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('ev') || '[]'));
+
+for (const [name, opts, headerCta] of LANDING_SIZES) {
+  test(`nyitóoldal, ${name}: nincs vízszintes görgetés, a gombok elérhetők, a fejléc gombja ${headerCta ? 'látszik' : 'rejtve'}`, async () => {
+    const { page, ctx, errors } = await openLanding(opts);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'vízszintes görgetés');
+    assert.equal((await page.textContent('h1')).trim(), 'Gyakoroljátok együtt az olvasást!');
+    assert.equal(await page.isVisible('.lp-cta-hdr'), headerCta);
+    for (const place of ['hero', 'footer', ...(headerCta ? ['header'] : [])]) {
+      const r = await page.$eval(`a[data-place="${place}"]`, (a) => ({ h: a.getBoundingClientRect().height, href: a.getAttribute('href') }));
+      assert.ok(r.h >= 44, `${place}: ${r.h}px`);
+      assert.equal(r.href, '../?indulas=bemutato');
+    }
+    const small = await page.$$eval('.lp a', (as) => as.filter((a) => a.offsetParent && a.getBoundingClientRect().height < 20).map((a) => a.textContent.trim()));
+    assert.deepEqual(small.filter((t) => !['Adatkezelési tájékoztató', 'Impresszum'].includes(t)), [], 'apró link');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+}
+
+test('nyitóoldal: csökkentett mozgásnál az animáció áll, a ma-mi állókép látszik a vonalzóval (9.)', async () => {
+  const { page, ctx } = await openLanding({ ...PHONE, reducedMotion: 'reduce' });
+  const st = await page.evaluate(() => {
+    const op = (s) => getComputedStyle(document.querySelector(s)).opacity;
+    return { anim: getComputedStyle(document.querySelector('.oa-i4')).animationName, i4: op('.oa-i4'), i0: op('.oa-i0'), start: op('.oa-start'), c2: op('.oa-c2'), c1: op('.oa-c1') };
+  });
+  assert.deepEqual(st, { anim: 'none', i4: '1', i0: '0', start: '0', c2: '1', c1: '0' });
+  await ctx.close();
+});
+
+test('nyitóoldal: mozgással a Felolvasás-animáció fut (15 mp-es ciklus)', async () => {
+  const { page, ctx } = await openLanding({ viewport: { width: 1440, height: 900 } });
+  assert.equal(await page.$eval('.oa-i4', (e) => getComputedStyle(e).animationName), 'oa-i4');
+  assert.equal(await page.$eval('.oa-i4', (e) => getComputedStyle(e).animationDuration), '15s');
+  await ctx.close();
+});
+
+test('nyitóoldal: devben DEV jelzés, mint az appban (9.)', async () => {
+  const { page, ctx } = await openLanding({ viewport: { width: 1440, height: 900 } });
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.env), 'dev');
+  assert.ok(await page.isVisible('#lpEnv'));
+  assert.match(await page.title(), /^Olvasóka DEV · /);
+  await ctx.close();
+});
+
+test('nyitóoldal: landing-view a betöltéskor, az átirányítás jelzője egyszer számít; a betöltés ideje a munkamenetbe kerül (7.)', async () => {
+  const { page, ctx } = await openLanding({ viewport: { width: 1440, height: 900 } }, { umami: true, session: { redirected: true } });
+  await page.waitForFunction(() => sessionStorage.getItem('ev'));
+  assert.deepEqual(await events(page), [['landing-view', { redirected: true }]]);
+  const s = await page.evaluate(() => JSON.parse(sessionStorage.getItem('olvasoka-dev_nyito')));
+  assert.equal(s.redirected, false);
+  assert.ok(Number.isFinite(s.at) && Math.abs(Date.now() - s.at) < 60000);
+  await page.reload();
+  await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('ev')).length === 2);
+  assert.deepEqual((await events(page))[1], ['landing-view', { redirected: false }], 'az újratöltés nem átirányítás');
+  await ctx.close();
+});
+
+for (const [place, opts] of [['hero', PHONE], ['header', { viewport: { width: 1440, height: 900 } }], ['footer', PHONE_LAND]]) {
+  test(`nyitóoldal: Kipróbálom (${place}) → landing-cta, és az app nyílik`, async () => {
+    const { page, ctx } = await openLanding(opts, { umami: true });
+    await page.waitForFunction(() => sessionStorage.getItem('ev'));
+    await page.click(`a[data-place="${place}"]`);
+    await page.waitForURL((u) => u.pathname === '/');
+    await page.locator('#admin').waitFor();
+    assert.deepEqual((await events(page)).filter(([n]) => n.startsWith('landing-')),
+      [['landing-view', { redirected: false }], ['landing-cta', { place }]]);
+    await ctx.close();
+  });
+}
+
+test('nyitóoldal: a jogi linkek a jogi oldalakra visznek', async () => {
+  const { page, ctx } = await openLanding({ viewport: { width: 1440, height: 900 } });
+  await page.click('.lp-foot a[href="../impresszum/"]');
+  await page.waitForURL(/\/impresszum\/$/);
+  await page.waitForFunction(() => !document.getElementById('jogi').hasAttribute('aria-busy'));
+  assert.equal((await page.textContent('#jogi h1')).trim(), 'Impresszum');
+  await ctx.close();
+});

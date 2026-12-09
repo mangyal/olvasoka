@@ -120,6 +120,7 @@ Statikus oldal, build lépés és függőségek nélkül; natív ES modulok.
 ```
 index.html          markup
 impresszum/, adatkezeles/  a jogi oldalak (a szöveg a jogi/*.md-ből, docs/jogi-szovegek-specifikacio.md)
+bemutatkozas/       a nyitóoldal, statikus oldal saját CSS-sel (docs/nyitooldal-specifikacio.md)
 jogi/               a jogi szövegek Markdownban (README: Jogi szövegek szerkesztése)
 lists.txt           a régi listák (az app nem használja; takarítás: PR6)
 parok.json          Keresd meg!: hasonló betűpárok, költségek, nehézségi görbe (docs/keresd-meg-heurisztika.md)
