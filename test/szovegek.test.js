@@ -40,12 +40,14 @@ test('szövegek: a statisztika értéke szándékosan marad, hogy a régi és ú
   assert.match(read('js/main.js'), /'\(összes lista\)'/);
 });
 
-test('szövegek: Open Graph linkelőnézet (cím, leírás, abszolút kép-URL)', () => {
-  const html = read('index.html');
-  const og = (p) => new RegExp(`<meta property="og:${p}" content="([^"]*)">`).exec(html)?.[1];
-  assert.equal(og('title'), 'Olvasóka');
-  assert.equal(og('description'), DESC);
-  assert.match(og('image'), /^https:\/\/mangyal\.github\.io\/olvasoka\/img\/icons\/icon-512\.png$/);
+test('szövegek: Open Graph linkelőnézet a nyitóoldal szövegével, olvasoka.hu címmel (docs/nyitooldal-specifikacio.md, 8.)', () => {
+  const html = read('index.html'), landing = read('bemutatkozas/index.html');
+  const og = (h, p) => new RegExp(`<meta property="og:${p}" content="([^"]*)">`).exec(h)?.[1];
+  assert.equal(og(html, 'title'), 'Gyakoroljátok együtt az olvasást!');
+  for (const p of ['title', 'description', 'image']) assert.equal(og(html, p), og(landing, p), `og:${p} egyezik a nyitóoldaléval`);
+  assert.equal(og(html, 'url'), 'https://olvasoka.hu/');
+  assert.equal(og(html, 'image'), 'https://olvasoka.hu/img/icons/icon-512.png');
+  assert.doesNotMatch(html, /mangyal\.github\.io/);
 });
 
 test('szövegek: meta leírás mindhárom helyen, „Hangtalan” nélkül', () => {
@@ -60,16 +62,15 @@ test('szövegek: meta leírás mindhárom helyen, „Hangtalan” nélkül', () 
   assert.doesNotMatch(html, /Hangtalan/, 'a Súgó bevezetőjében sincs');
 });
 
-test('szövegek: üdvözlő ablak és Adatvédelem (6.)', () => {
+test('szövegek: Adatvédelem (6.); az üdvözlő ablak helyett a nyitóoldal (docs/nyitooldal-specifikacio.md)', () => {
   const html = read('index.html');
-  assert.match(html, /<p id="welcomeText">Olvasásgyakorlás elsősöknek a Meixner-módszer alapján, együtt a szülővel\. Ti választjátok ki, mit gyakoroltok\. A gyerek olvas, te figyelsz\.<\/p>/);
-  assert.match(html, />Mutasd meg 30 mp-ben<\/button>/);
+  assert.doesNotMatch(html, /dlgWelcome|welcomeText|Mutasd meg 30 mp-ben/);
   assert.match(html, /melyik játékkal, melyik csomagokból, és mennyi idő után indul az első kör\. Sütit nem használ/);
 });
 
 test('szövegek: az új szövegekben nincs gondolatjel', () => {
   const html = read('index.html');
-  for (const id of ['welcomeText', 'navHint']) {
+  for (const id of ['navHint']) {
     const m = new RegExp(`id="${id}"[^>]*>([^<]*)<`).exec(html);
     assert.ok(m, id);
     assert.doesNotMatch(m[1], /[–—]/, id);

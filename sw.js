@@ -48,6 +48,7 @@ const ASSETS = [
   'js/font.js',
   'js/version.js',
   'js/jogi.js',
+  'js/nyito.js',
   'js/bemutatkozas.js',
   'impresszum/',
   'adatkezeles/',

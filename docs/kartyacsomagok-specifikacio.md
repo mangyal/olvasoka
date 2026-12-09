@@ -146,6 +146,8 @@ Szabály minden új szövegre: nincs gondolatjel, nincsenek sablonmondatok.
 
 Kérdés: mennyi idő telik el egy új szülőnél az oldal betöltésétől az első kör indításáig. Landing oldal és `/app` még nincs, ezért az óra az **app betöltésekor** indul (az üdvözlő ablak ekkor jelenik meg).
 
+**Változott (2026-12-09, docs/nyitooldal-specifikacio.md, 7.):** a `welcome` mező helyett `entry` (`landing`: ebben a munkamenetben a nyitóoldal gombjával érkezett; `direct`: másként). A `sec` a nyitóoldal betöltésétől számít, ha ugyanebben a munkamenetben onnan érkezett, különben az app betöltésétől, mint eddig. A kiadás napját fel kell jegyezni: az idő az első körig ettől kezdve nem vethető össze a korábbi értékekkel.
+
 Új Umami esemény (docs/analitika-specifikacio.md 3. bővítése, `test/analytics.test.js` engedélyezett nevei közé):
 
 | Esemény | Mikor | Adatok |
