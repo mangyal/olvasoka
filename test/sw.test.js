@@ -149,3 +149,17 @@ test('sw (lists-json 6.1): a lists.json-t sem kezeli (offline állapotát a prog
   assert.equal(await sw.request('lists.json'), null);
   assert.equal(await sw.request('lists.json?x=1'), null);
 });
+
+test('sw (nyitóoldal 6.): offline a nyitóoldal a saját tárolt példányát kapja, nem az app index.html-jét', async () => {
+  const sw = loadSw(() => 'fail');
+  await put(sw.store, 'index.html', 'app');
+  await put(sw.store, 'bemutatkozas/', 'nyitooldal');
+  assert.equal(await sw.request('bemutatkozas/', { navigate: true }), 'nyitooldal');
+  assert.equal(await sw.request('', { navigate: true }), 'app');
+});
+
+test('sw (nyitóoldal 6.): a nyitóoldal és a fájljai az ASSETS listán vannak', () => {
+  for (const a of ['bemutatkozas/', 'css/bemutatkozas.css', 'js/bemutatkozas.js', 'js/core/nyitooldal.js']) {
+    assert.ok(SRC.includes(`'${a}',`), a);
+  }
+});

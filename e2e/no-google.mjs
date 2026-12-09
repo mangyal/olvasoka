@@ -95,10 +95,10 @@ for (const [env, host] of [['dev', 'localhost'], ['prod', '127.0.0.2']]) {
       await page.keyboard.press('Escape');
       await page.locator('#admin').waitFor({ state: 'visible' });
 
-      // Haladás és a két jogi oldal
+      // Haladás, a két jogi oldal és a nyitóoldal
       await page.goto(`${base}#haladas`);
       await page.waitForTimeout(500);
-      for (const dir of ['impresszum', 'adatkezeles']) {
+      for (const dir of ['impresszum', 'adatkezeles', 'bemutatkozas']) {
         await page.goto(`${base}${dir}/`);
         await page.locator('h1').waitFor();
       }
