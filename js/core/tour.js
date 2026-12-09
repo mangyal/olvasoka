@@ -34,6 +34,12 @@ export function shouldAutoStart({ tour = null, hideHelp = false, hash = '', vers
   return !t || t.v < version;
 }
 
+/* ---------- statisztika (docs/analitika-specifikacio.md, 3.1) ---------- */
+/** A tour-start adatai. via: 'landing' | 'help'; ms: az oldal betöltése óta eltelt idő. */
+export const tourStartData = (via, ms) => ({ via, waitSec: Math.max(0, Math.round(ms / 1000)) });
+/** A tour-end adatai. step: a befejezéskor látható lépés; a 'done' mindig a 4. lépésen ér véget (a játékindítás is, 4.2). */
+export const tourEndData = (how, step, via) => ({ result: how, step: how === 'done' ? TOUR_STEPS : step, via });
+
 /** Az 1. lépés célelemének azonosítója: az első látható a sorból, vagy null. */
 export const pickTarget = (visible) => LIST_TARGETS.find((id) => visible(id)) || null;
 

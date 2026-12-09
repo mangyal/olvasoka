@@ -18,7 +18,7 @@ import { createAdmin } from './ui/admin.js';
 import { createPractice } from './ui/practice.js';
 import { createProgressView } from './ui/haladas.js';
 import { createTour } from './ui/tour.js';
-import { TOUR_VERSION, normalizeTour, shouldAutoStart, fitsViewport } from './core/tour.js';
+import { TOUR_VERSION, normalizeTour, shouldAutoStart, fitsViewport, tourStartData, tourEndData } from './core/tour.js';
 import { DEFAULTS as PROGRESS_DEFAULTS } from './core/haladas-config.js';
 import { firstRoundKey, initFirstRound, firstRoundData } from './core/first-round.js';
 import { practiceDaysKey, normalizePracticeDays, backfillPracticeDays, recordFinishedRound } from './core/practice-days.js';
@@ -133,9 +133,14 @@ function persist() {
 function readSessionTour() {
   try { return normalizeTour(JSON.parse(sessionStorage.getItem(`${ENV.storageKey}_tour`) || 'null')); } catch { return null; }
 }
-function saveTour(how) {
+let tourVia = null;               // a futó bemutató indulási helye; a tour-end ezt küldi, nem a tárolásból olvas (3.1)
+function trackTourStart(via) {
+  tourVia = via;
+  stats.track('tour-start', tourStartData(via, performance.now()));
+}
+function saveTour(how, step) {
   tourOutcome = how;
-  stats.track('tour-end', { result: how });
+  stats.track('tour-end', tourEndData(how, step, tourVia));
   storeTour(how);
 }
 function storeTour(how) {
@@ -441,9 +446,9 @@ el.dlgFont.addEventListener('close', () => el.helpBtn.focus({ preventScroll: tru
 
 /* ---------- Első lépések (bemutató) ---------- */
 let tourDays = PROGRESS_DEFAULTS.allapot.min_nap;
-const tour = createTour(el, { minDays: () => tourDays, onEnd: saveTour });
+const tour = createTour(el, { minDays: () => tourDays, onStart: trackTourStart, onEnd: saveTour });
 // „Bemutató újra” a Súgóban: az 1. lépéstől; a végén a tárolt állapot felülíródik (4.5)
-el.tourAgain.addEventListener('click', () => { el.dlgHelp.close(); tour.start(); });
+el.tourAgain.addEventListener('click', () => { el.dlgHelp.close(); tour.start('help'); });
 
 // Magától csak a nyitóoldal gombjával érkezve indul, üdvözlő ablak nélkül (docs/nyitooldal-specifikacio.md, 4.), ha még
 // nem látta (4.1): a listák betöltődtek (első renderelés listákkal) vagy 3 mp eltelt, és az ablak elég nagy.
@@ -459,7 +464,7 @@ function autoStartTour() {
     check();
   })).then(() => {
     // közben elindított játék vagy Súgóból indított bemutató: nem indul újra
-    if (!practice.active && !tour.active && !app.tour) tour.start();
+    if (!practice.active && !tour.active && !app.tour) tour.start('landing');
   });
 }
 
