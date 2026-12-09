@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   TOUR_VERSION, TOUR_STEPS, normalizeTour, shouldAutoStart, fitsViewport, pickTarget, targetFor,
-  stepContent, plainText, place, grow, holePath, SIDES, GAP, ARROW_MIN,
+  stepContent, plainText, place, grow, holePath, SIDES, GAP, ARROW_MIN, tourStartData, tourEndData,
 } from '../js/core/tour.js';
 import { normalizeState } from '../js/core/settings.js';
 
@@ -222,4 +222,18 @@ test('grow és holePath: 6 px-szel nagyobb lyuk, evenodd útvonal', () => {
   assert.match(p, /M16 14H104A12 12 0 0 1 116 26/);
   // a sugár legfeljebb a lyuk fele
   assert.match(holePath({ w: 100, h: 100 }, { left: 0, top: 0, right: 10, bottom: 10 }, 40), /A5 5/);
+});
+
+/* ---------- statisztika (docs/analitika-specifikacio.md, 3.1) ---------- */
+test('tourStartData: via és egész másodperc az oldal betöltésétől', () => {
+  assert.deepEqual(tourStartData('landing', 3499), { via: 'landing', waitSec: 3 });
+  assert.deepEqual(tourStartData('help', 3500), { via: 'help', waitSec: 4 });
+  assert.deepEqual(tourStartData('help', -5), { via: 'help', waitSec: 0 });
+});
+
+test('tourEndData: kihagyáskor a látható lépés, befejezéskor mindig 4; a via az indításkori', () => {
+  for (const step of [1, 2, 3, 4]) {
+    assert.deepEqual(tourEndData('skipped', step, 'help'), { result: 'skipped', step, via: 'help' });
+    assert.deepEqual(tourEndData('done', step, 'landing'), { result: 'done', step: TOUR_STEPS, via: 'landing' }, 'játékindítás is Kész (4.2)');
+  }
 });

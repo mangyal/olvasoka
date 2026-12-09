@@ -1665,6 +1665,39 @@ test('bemutató: a Súgó „Bemutató újra” gombja az 1. lépést nyitja, a 
   await c.close();
 });
 
+test('bemutató statisztika: tour-start és tour-end via és step adattal; futás közbeni újraindításkor nincs új esemény (analitika 3.1)', async () => {
+  const { c, p, errors } = await freshPage({ umami: true });
+  const tourEvents = async () => (await events(p)).filter(([n]) => /^tour-/.test(n));
+  await p.goto(`${base}?indulas=bemutato`);
+  await tourShown(p);
+  await p.waitForFunction(() => JSON.parse(sessionStorage.getItem('ev') || '[]').some(([n]) => n === 'tour-start'));
+  const [[, start]] = await tourEvents();
+  assert.equal(start.via, 'landing');
+  assert.ok(Number.isInteger(start.waitSec) && start.waitSec >= 0 && start.waitSec <= 10, `waitSec: ${start.waitSec}`);
+  // kihagyás a 2. lépésen: a látható lépés megy ki
+  await p.keyboard.press('ArrowRight');
+  assert.equal(await tourStepOf(p), 'Első lépések · 2/4');
+  await p.keyboard.press('Escape');
+  assert.deepEqual((await tourEvents()).map(([n, d]) => [n, d.via, d.result, d.step]),
+    [['tour-start', 'landing', undefined, undefined], ['tour-end', 'landing', 'skipped', 2]]);
+  // újra a Súgóból, a 2. lépésnél ismét a Súgóból újraindítva: vissza az 1. lépésre, új tour-start és tour-end nélkül
+  await p.click('#helpBtn');
+  await p.click('#tourAgain');
+  await tourShown(p);
+  await p.click('#tourNext');
+  assert.equal(await tourStepOf(p), 'Első lépések · 2/4');
+  await p.$eval('#helpBtn', (b) => b.click());              // a sötétítés alatt van: a kattintás programból
+  await p.click('#tourAgain');
+  await tourShown(p);
+  assert.equal(await tourStepOf(p), 'Első lépések · 1/4');
+  for (let i = 0; i < 4; i++) await p.click('#tourNext');
+  const ev = await tourEvents();
+  assert.deepEqual(ev.slice(2).map(([n, d]) => [n, d.via, d.result, d.step]),
+    [['tour-start', 'help', undefined, undefined], ['tour-end', 'help', 'done', 4]], 'egy indulás, egy vég');
+  assert.deepEqual(errors, []);
+  await c.close();
+});
+
 test('bemutató: nyilak a buborékban léptetnek; a játékfülön a nyíl játékot vált (döntés 2026-11-13)', async () => {
   const { c, p } = await tourPage();
   await tourShown(p);
