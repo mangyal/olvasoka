@@ -67,7 +67,8 @@ let server, base, browser, ctx, page;
 
 before(async () => {
   server = createServer(async (req, res) => {
-    let p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+    // a /dev/ alatt ugyanaz a fa, mint élesben a dev kiadás (docs/nyitooldal-specifikacio.md, 11.: „ugyanez /dev/ alatt”)
+    let p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^\/dev\//, '/');
     if (p.endsWith('/')) p += 'index.html';
     try {
       const body = await readFile(join(ROOT, p));
@@ -1089,9 +1090,8 @@ test('Haladás: tiltott localStorage mellett a gyakorlás hibátlanul működik'
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(base);
-  // tároló nélkül az üdvözlő ablak minden indításkor megjelenik; az Esc kihagyja
-  await p.locator('#dlgWelcome').waitFor({ state: 'visible' });
-  await p.keyboard.press('Escape');
+  // tároló nélkül nincs átirányítás a nyitóoldalra (docs/nyitooldal-specifikacio.md, 3.1), rögtön az app nyílik
+  assert.equal(new URL(p.url()).pathname, '/');
   await only('Szótagok', p);
   await p.waitForFunction(() => !document.getElementById('startBtn').disabled, null, { timeout: 10000 });
   await p.locator('#startBtn').click();
@@ -1308,8 +1308,10 @@ test('DEV_PROGRESS_SKIP_DAY_RULES=true: napvárás nélkül, de csak elég alkal
 /* ---------- Első lépések: bemutató (docs/bemutato-specifikacio.md, 4., 7.) ---------- */
 
 const TOUR_KEY = 'olvasoka-dev';
-/** Saját környezet a bemutatóhoz: alapból üres tároló; `seed` az első betöltéskor kerül be. */
-async function tourPage({ seed = null, hash = '', viewport = { width: 1280, height: 800 }, touch = false } = {}) {
+/** Saját környezet a bemutatóhoz: alapból üres tároló; `seed` az első betöltéskor kerül be. A bemutató magától csak a
+ *  nyitóoldal Kipróbálom gombjával érkezve indul (docs/nyitooldal-specifikacio.md, 4.), ezért alapból azzal a címmel
+ *  nyílik (`?indulas=bemutato`); `entry: null` a sima cím. */
+async function tourPage({ seed = null, hash = '', viewport = { width: 1280, height: 800 }, touch = false, entry = 'bemutato' } = {}) {
   const c = await browser.newContext({ serviceWorkers: 'block', viewport, hasTouch: touch, isMobile: touch });
   await c.addInitScript(([k, s]) => {
     if (s && !sessionStorage.getItem('seeded')) { localStorage.setItem(k, JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); }
@@ -1318,13 +1320,11 @@ async function tourPage({ seed = null, hash = '', viewport = { width: 1280, heig
   const p = await c.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
-  await p.goto(base + hash);
+  await p.goto(base + (entry ? `?indulas=${entry}` : '') + hash);
   return { c, p, errors };
 }
-/** Az automatikus indulás az üdvözlő ablakkal kezdődik (10.): „Mutasd meg”, majd az 1. lépés. */
-async function viaWelcome(p) {
-  await p.locator('#dlgWelcome').waitFor({ state: 'visible' });
-  await p.click('#welcomeTour');
+/** A nyitóoldal gombjával érkezve a bemutató üdvözlő ablak nélkül, rögtön az 1. lépéssel indul. */
+async function tourShown(p) {
   await p.locator('.tour-bubble').waitFor({ state: 'visible' });
 }
 const bubbleShown = (p) => p.locator('.tour-bubble').isVisible();
@@ -1335,64 +1335,198 @@ async function noTour(p) {
   await p.locator('#listNav .nav-item').first().waitFor();
   await p.waitForTimeout(3300);
   assert.equal(await bubbleShown(p), false, 'nincs bemutató');
-  assert.equal(await p.locator('#dlgWelcome').isVisible(), false, 'nincs üdvözlő ablak');
+  assert.equal(new URL(p.url()).pathname.endsWith('/bemutatkozas/'), false, 'nincs átirányítás');
 }
 
-test('üdvözlő ablak: üres tárolóval megjelenik; szöveg, fókusz a fő gombon; „Mutasd meg” indítja a bemutatót', async () => {
-  const { c, p, errors } = await tourPage();
-  await p.locator('#dlgWelcome').waitFor({ state: 'visible' });
-  assert.equal(await bubbleShown(p), false, 'a bemutató még nem fut');
-  assert.equal(await p.textContent('#welcomeH'), 'Szia! Ez az Olvasóka.');
-  assert.equal(await p.textContent('#welcomeText'), 'Olvasásgyakorlás elsősöknek a Meixner-módszer alapján, együtt a szülővel. Ti választjátok ki, mit gyakoroltok. A gyerek olvas, te figyelsz.');
-  assert.equal(await p.textContent('#welcomeTour'), 'Mutasd meg 30 mp-ben');
-  assert.equal(await p.textContent('#welcomeSkip'), 'Kihagyom, kezdjük');
-  assert.equal(await p.textContent('.welcome-note'), 'Nincs regisztráció, azonnal kezdhetitek.');
-  assert.equal(await p.evaluate(() => document.activeElement.id), 'welcomeTour');
-  assert.equal(await p.$eval('#dlgWelcome', (d) => d.matches(':modal')), true);
-  await p.click('#welcomeTour');
-  await p.locator('.tour-bubble').waitFor({ state: 'visible' });
-  assert.equal(await tourStepOf(p), 'Első lépések · 1/4');
-  assert.equal(await p.evaluate(() => document.activeElement.id), 'tourTitle');
-  assert.equal(await storedTour(p), null, 'a tárolás a bemutató végén');
+/* ---------- Nyitóoldal és belépési útvonal (docs/nyitooldal-specifikacio.md, 11.) ---------- */
+
+const MARKER_KEY = 'olvasoka-dev_nyitooldal';
+const SESSION_KEY = 'olvasoka-dev_nyito';
+/** Friss böngészőprofil (üres tároló). umami: a dev config webhely-azonosítót kap, az Umami szkript helyett egy hamis
+ *  fut, ami az eseményeket a munkamenetbe írja; `umamiLoads` számolja, hányszor töltődött be a szkript. */
+async function freshPage({ viewport = { width: 1280, height: 800 }, umami = false, sw = false } = {}) {
+  const c = await browser.newContext({ serviceWorkers: sw ? 'allow' : 'block', viewport });
+  const loads = [];
+  if (umami) {
+    await c.route('**/js/core/config.js', async (r) => {
+      const body = (await readFile(join(ROOT, 'js/core/config.js'), 'utf8'))
+        .replace(/dev: Object\.freeze\(\{ websiteId: '' \}\)/, "dev: Object.freeze({ websiteId: '00000000-0000-4000-8000-000000000000' })");
+      await r.fulfill({ body, contentType: 'text/javascript' });
+    });
+    await c.route('https://cloud.umami.is/**', (r) => {
+      loads.push(r.request().url());
+      return r.fulfill({ contentType: 'text/javascript', body:
+        "window.umami={track:(n,d)=>{const a=JSON.parse(sessionStorage.getItem('ev')||'[]');a.push([n,d]);sessionStorage.setItem('ev',JSON.stringify(a));}};" });
+    });
+  }
+  await serve(FIXTURE, c);
+  const p = await c.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  return { c, p, errors, umamiLoads: loads };
+}
+const path = (p) => { const u = new URL(p.url()); return u.pathname + u.search + u.hash; };
+const atLanding = (p, prefix = '/') => p.waitForURL((u) => u.pathname === `${prefix}bemutatkozas/`).then(() => p.locator('h1').waitFor());
+const events = (p) => p.evaluate(() => JSON.parse(sessionStorage.getItem('ev') || '[]'));
+const storedKeys = (p) => p.evaluate(() => Object.keys(localStorage).sort());
+
+test('nyitóoldal: friss böngészőben a / a nyitóoldalra visz; a Vissza nem vezet újra átirányításba; az app nem fut le', async () => {
+  const { c, p, errors, umamiLoads } = await freshPage({ umami: true });
+  await p.goto(`${base}impresszum/`);
+  await p.locator('#jogi h1').waitFor();
+  umamiLoads.length = 0;
+  await p.goto(base);
+  await atLanding(p);
+  assert.equal(path(p), '/bemutatkozas/');
+  await p.waitForFunction(() => sessionStorage.getItem('ev'));
+  assert.deepEqual(await events(p), [['landing-view', { redirected: true }]]);
+  assert.equal(umamiLoads.length, 1, 'az átirányító oldal nem töltötte be a statisztikát (nem számít oldalmegtekintésnek)');
+  assert.deepEqual(await storedKeys(p), [], 'az app nem írt semmit (első kör, gyakorlónapok, jelző)');
+  await p.goBack();
+  await p.waitForURL((u) => u.pathname === '/impresszum/');
   assert.deepEqual(errors, []);
   await c.close();
 });
 
-test('üdvözlő ablak: „Kihagyom, kezdjük” = kihagyott bemutató, jön az üzenet; újratöltve semmi', async () => {
-  const { c, p, errors } = await tourPage();
-  await p.locator('#dlgWelcome').waitFor({ state: 'visible' });
-  await p.click('#welcomeSkip');
-  assert.equal(await p.locator('#dlgWelcome').isVisible(), false);
-  await p.waitForFunction((k) => JSON.parse(localStorage.getItem(k) || 'null')?.tour?.how === 'skipped', TOUR_KEY);
-  assert.equal(await bubbleShown(p), false);
-  assert.ok(await p.locator('#tourToast').isVisible());
-  assert.equal(await p.evaluate(() => document.activeElement.id), 'helpBtn');
+test('nyitóoldal: Kipróbálom → app, a bemutató 1. lépése, a cím /; a jelző azonnal mentődik; újratöltve nincs bemutató és átirányítás', async () => {
+  const { c, p, errors } = await freshPage();
+  await p.goto(base);
+  await atLanding(p);
+  await p.click('a[data-place="hero"]');
+  await tourShown(p);
+  assert.equal(path(p), '/', 'a ?indulas= eltűnt a címből');
+  assert.equal(await tourStepOf(p), 'Első lépések · 1/4');
+  assert.equal(await p.locator('#dlgWelcome').count(), 0, 'nincs üdvözlő ablak');
+  assert.equal((JSON.parse(await p.evaluate((k) => localStorage.getItem(k), MARKER_KEY))).v, 1);
+  assert.equal(JSON.parse(await p.evaluate((k) => sessionStorage.getItem(k), SESSION_KEY)).cta, true);
+  assert.equal(await storedTour(p), null, 'a bemutató állapota csak a végén');
   await p.reload();
+  await noTour(p);
+  assert.equal(path(p), '/');
+  assert.deepEqual(errors, []);
+  await c.close();
+});
+
+test('nyitóoldal: a bemutató közben bezárt lap, majd / → app, nincs átirányítás és bemutató', async () => {
+  const { c, p } = await freshPage();
+  await p.goto(base);
+  await atLanding(p);
+  await p.click('a[data-place="header"]');
+  await tourShown(p);
+  await p.close();
+  const p2 = await c.newPage();                         // új lap: új munkamenet, ugyanaz a localStorage
+  await p2.goto(base);
+  await noTour(p2);
+  assert.equal(path(p2), '/');
+  await c.close();
+});
+
+test('nyitóoldal: kattintás nélkül távozik, majd / → újra a nyitóoldal (3.3)', async () => {
+  const { c, p } = await freshPage();
+  await p.goto(base);
+  await atLanding(p);
+  await p.goto('about:blank');
+  await p.goto(base);
+  await atLanding(p);
+  assert.equal(await p.evaluate((k) => localStorage.getItem(k), MARKER_KEY), null);
+  await c.close();
+});
+
+test('nyitóoldal: meglévő app-állapottal a / rögtön az app, bemutató nélkül', async () => {
+  const { c, p } = await tourPage({ seed: { v: 4, hideHelp: false }, entry: null });
+  await noTour(p);
+  assert.equal(path(p), '/');
+  await c.close();
+});
+
+test('nyitóoldal: telepített app (?indulas=app): nincs átirányítás, nincs bemutató, a cím tiszta, jelző nem íródik', async () => {
+  const { c, p } = await freshPage();
+  await p.goto(`${base}?indulas=app`);
+  await noTour(p);
+  assert.equal(path(p), '/');
+  assert.equal(await p.evaluate((k) => localStorage.getItem(k), MARKER_KEY), null);
+  await c.close();
+});
+
+test('nyitóoldal: Súgó → Mi az Olvasóka? → nyitóoldal (ugyanabban a lapban) → Kipróbálom → app, bemutató nélkül (5.)', async () => {
+  const { c, p, errors } = await tourPage({ seed: { v: 4, tour: { v: 1, how: 'done', at: 1 } }, entry: null });
+  await p.locator('#listNav .nav-item').first().waitFor();
+  await p.click('#helpBtn');
+  const link = p.locator('#dlgHelp a[href="bemutatkozas/"]');
+  assert.equal(await link.textContent(), 'Mi az Olvasóka?');
+  assert.equal(await link.getAttribute('target'), null, 'ugyanabban a lapban');
+  await link.click();
+  await atLanding(p);
+  await p.click('a[data-place="footer"]');
+  await p.waitForURL((u) => u.pathname === '/' && !u.search);
   await noTour(p);
   assert.deepEqual(errors, []);
   await c.close();
 });
 
-for (const [how, act] of [
-  ['Esc', (p) => p.keyboard.press('Escape')],
-  ['a háttérre kattintás', (p) => p.mouse.click(20, 20)],
-]) {
-  test(`üdvözlő ablak: ${how} = Kihagyom`, async () => {
-    const { c, p } = await tourPage();
-    await p.locator('#dlgWelcome').waitFor({ state: 'visible' });
-    await act(p);
-    await p.locator('#dlgWelcome').waitFor({ state: 'hidden' });
-    // a dialog close eseménye a bezárás után, külön feladatként jön: megvárjuk a tárolást
-    await p.waitForFunction((k) => JSON.parse(localStorage.getItem(k) || 'null')?.tour?.how === 'skipped', TOUR_KEY);
-    assert.equal(await bubbleShown(p), false);
-    assert.ok(await p.locator('#tourToast').isVisible());
-    await c.close();
-  });
-}
+test('nyitóoldal: ugyanez /dev/ alatt: /dev/ → /dev/bemutatkozas/ → Kipróbálom → /dev/ a bemutatóval', async () => {
+  const { c, p, errors } = await freshPage();
+  await p.goto(`${base}dev/`);
+  await atLanding(p, '/dev/');
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.env), 'dev');
+  await p.click('a[data-place="hero"]');
+  await tourShown(p);
+  assert.equal(path(p), '/dev/');
+  await p.goto(`${base}dev/`);
+  await noTour(p);
+  assert.equal(path(p), '/dev/');
+  assert.deepEqual(errors, []);
+  await c.close();
+});
+
+test('nyitóoldal: first-round entry: landing, a sec a nyitóoldal betöltésétől számít; nincs welcome és welcome-choice (7.)', async () => {
+  const { c, p } = await freshPage({ umami: true });
+  await p.goto(base);
+  await atLanding(p);
+  await p.waitForTimeout(2200);
+  await p.click('a[data-place="hero"]');
+  await tourShown(p);
+  await p.keyboard.press('Escape');                     // Kihagyom
+  await p.waitForFunction(() => !document.getElementById('startBtn').disabled, null, { timeout: 10000 });
+  await p.locator('#startBtn').click();
+  await p.locator('#stage').waitFor({ state: 'visible' });
+  await p.waitForFunction(() => JSON.parse(sessionStorage.getItem('ev') || '[]').some(([n]) => n === 'first-round'));
+  const ev = await events(p);
+  const fr = ev.find(([n]) => n === 'first-round')[1];
+  assert.equal(fr.entry, 'landing');
+  assert.equal(fr.tour, 'skipped');
+  assert.equal(fr.firstVisit, true);
+  assert.ok(fr.sec >= 2, `sec a nyitóoldaltól: ${fr.sec}`);
+  assert.equal('welcome' in fr, false);
+  assert.deepEqual(ev.map(([n]) => n).filter((n) => /landing|welcome/.test(n)), ['landing-view', 'landing-cta']);
+  await c.close();
+});
+
+test('nyitóoldal: first-round entry: direct, ha nem a nyitóoldal gombjával jött', async () => {
+  const { c, p } = await freshPage({ umami: true });
+  await p.goto(`${base}?indulas=app`);
+  await p.waitForFunction(() => !document.getElementById('startBtn').disabled, null, { timeout: 10000 });
+  await p.locator('#startBtn').click();
+  await p.waitForFunction(() => JSON.parse(sessionStorage.getItem('ev') || '[]').some(([n]) => n === 'first-round'));
+  assert.equal((await events(p)).find(([n]) => n === 'first-round')[1].entry, 'direct');
+  await c.close();
+});
+
+test('nyitóoldal: offline is megnyílik, ha a service worker már települt (6.)', async () => {
+  const { c, p } = await freshPage({ sw: true });
+  await p.goto(`${base}?indulas=app`);
+  await p.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 20000 });
+  await p.waitForFunction(async () => Boolean(await (await caches.open('olvasoka-dev')).match('bemutatkozas/')), null, { timeout: 20000 });
+  await c.setOffline(true);
+  await p.goto(`${base}bemutatkozas/`);
+  assert.equal((await p.textContent('h1')).trim(), 'Gyakoroljátok együtt az olvasást!');
+  assert.equal(await p.locator('#admin').count(), 0, 'nem az app index.html-je jött');
+  await c.close();
+});
 
 test('bemutató: üres tárolóval az 1. lépés jelenik meg; a kiemelt csomagsor kattintható, a sötétítés nem zár', async () => {
   const { c, p, errors } = await tourPage();
-  await viaWelcome(p);
+  await tourShown(p);
   assert.equal(await tourStepOf(p), 'Első lépések · 1/4');
   assert.equal(await p.textContent('#tourTitle'), 'Válassz kártyacsomagot');
   assert.equal(await p.getAttribute('.tour-bubble', 'role'), 'dialog');
@@ -1413,7 +1547,7 @@ test('bemutató: üres tárolóval az 1. lépés jelenik meg; a kiemelt csomagso
 
 test('bemutató: Tovább és Kész; újratöltve nem jelenik meg, üzenet nincs', async () => {
   const { c, p, errors } = await tourPage();
-  await viaWelcome(p);
+  await tourShown(p);
   const titles = ['Válassz játékot', 'Itt látod a haladást', 'Kezdődhet a közös olvasás'];
   for (const [i, t] of titles.entries()) {
     await p.click('#tourNext');
@@ -1437,7 +1571,7 @@ test('bemutató: Tovább és Kész; újratöltve nem jelenik meg, üzenet nincs'
 
 test('bemutató: Kihagyom; az üzenet egyszer látszik, a fókusz a Súgón, újratöltve semmi', async () => {
   const { c, p } = await tourPage();
-  await viaWelcome(p);
+  await tourShown(p);
   await p.click('#tourNext');
   await p.click('#tourSkip');
   assert.equal(await bubbleShown(p), false);
@@ -1460,9 +1594,9 @@ test('bemutató: Kihagyom; az üzenet egyszer látszik, a fókusz a Súgón, új
 test('bemutató: az üzenet 8 mp után magától eltűnik', async () => {
   const { c, p } = await tourPage();
   await p.clock.install();
-  await p.reload();
-  await p.locator('#dlgWelcome').waitFor({ state: 'visible', timeout: 10000 }).catch(async () => { await p.clock.runFor(3100); });
-  await viaWelcome(p);
+  await p.goto(`${base}?indulas=bemutato`);
+  await p.locator('.tour-bubble').waitFor({ state: 'visible', timeout: 10000 }).catch(async () => { await p.clock.runFor(3100); });
+  await tourShown(p);
   await p.click('#tourSkip');
   assert.ok(await p.locator('#tourToast').isVisible());
   await p.clock.runFor(7900);
@@ -1474,7 +1608,7 @@ test('bemutató: az üzenet 8 mp után magától eltűnik', async () => {
 
 test('bemutató: Esc = Kihagyom', async () => {
   const { c, p } = await tourPage();
-  await viaWelcome(p);
+  await tourShown(p);
   await p.keyboard.press('Escape');
   assert.equal(await bubbleShown(p), false);
   assert.equal((await storedTour(p)).how, 'skipped');
@@ -1482,16 +1616,18 @@ test('bemutató: Esc = Kihagyom', async () => {
   await c.close();
 });
 
-test('bemutató: a közbeni újratöltés után újra az 1. lépés jön', async () => {
+test('bemutató: közbeni újratöltés után nem indul újra (csak a nyitóoldal gombjával), de a Kipróbálom újra az 1. lépést adja', async () => {
   const { c, p } = await tourPage();
-  await viaWelcome(p);
+  await tourShown(p);
   await p.click('#tourNext');
   await p.click('#tourNext');
   assert.equal(await tourStepOf(p), 'Első lépések · 3/4');
   await p.reload();
-  await viaWelcome(p);
+  await noTour(p);
+  assert.equal(await storedTour(p), null, 'nem látta végig');
+  await p.goto(`${base}?indulas=bemutato`);
+  await tourShown(p);
   assert.equal(await tourStepOf(p), 'Első lépések · 1/4');
-  assert.equal(await storedTour(p), null);
   await c.close();
 });
 
@@ -1531,7 +1667,7 @@ test('bemutató: a Súgó „Bemutató újra” gombja az 1. lépést nyitja, a 
 
 test('bemutató: nyilak a buborékban léptetnek; a játékfülön a nyíl játékot vált (döntés 2026-11-13)', async () => {
   const { c, p } = await tourPage();
-  await viaWelcome(p);
+  await tourShown(p);
   await p.keyboard.press('ArrowRight');
   assert.equal(await tourStepOf(p), 'Első lépések · 2/4');
   await p.keyboard.press('ArrowLeft');
@@ -1556,7 +1692,7 @@ test('bemutató: nyilak a buborékban léptetnek; a játékfülön a nyíl ját�
 
 test('bemutató: a Tab a buborék gombjai és a célelem között jár körbe', async () => {
   const { c, p } = await tourPage();
-  await viaWelcome(p);
+  await tourShown(p);
   await p.click('#tourNext');                    // 2. lépés: játékfülek
   await p.focus('#tourTitle');
   const seq = [];
@@ -1569,7 +1705,7 @@ test('bemutató: a Tab a buborék gombjai és a célelem között jár körbe', 
 
 test('bemutató: a játék indítása bármelyik lépésben = Kész, és a játék indul', async () => {
   const { c, p } = await tourPage();
-  await viaWelcome(p);
+  await tourShown(p);
   await navBtn('Szótagok', p).click();           // a kiemelt csomagsor kattintható (hozzáad)
   await p.click('#tourNext');                    // 2. lépés
   await p.keyboard.press('Control+Enter');
@@ -1582,7 +1718,7 @@ test('bemutató: a játék indítása bármelyik lépésben = Kész, és a ját�
 
 test('bemutató: a 4. lépésben az Indítás gombra kattintás = Kész', async () => {
   const { c, p } = await tourPage();
-  await viaWelcome(p);
+  await tourShown(p);
   await navBtn('Szótagok', p).click();
   for (let i = 0; i < 3; i++) await p.click('#tourNext');
   await p.click('#startBtn');
@@ -1593,7 +1729,7 @@ test('bemutató: a 4. lépésben az Indítás gombra kattintás = Kész', async 
 
 test('bemutató: a 3. lépésből a Haladás nézet, visszatérve a 4. lépés', async () => {
   const { c, p } = await tourPage();
-  await viaWelcome(p);
+  await tourShown(p);
   await p.click('#tourNext');
   await p.click('#tourNext');
   assert.match(await p.textContent('#tourText'), /legalább 3 különböző napon olvasta\./);
@@ -1611,7 +1747,7 @@ test('bemutató: a 3. lépésből a Haladás nézet, visszatérve a 4. lépés',
 
 test('bemutató telefonon: a csomaglap alatt rejtve, az Esc csak a lapot zárja, utána ugyanaz a lépés', async () => {
   const { c, p } = await tourPage({ viewport: { width: 390, height: 844 }, touch: true });
-  await viaWelcome(p);
+  await tourShown(p);
   assert.match(await p.textContent('#tourText'), /^Koppints ide, és pipáld be a csomagokat\./);
   await p.tap('#listsBtn');
   await p.locator('#dlgLists').waitFor({ state: 'visible' });
@@ -1630,8 +1766,8 @@ test('bemutató: az 1. lépésben nincs módosító billentyű (Macen sem), csak
   await c.addInitScript(() => Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'MacIntel' }));
   await serve(FIXTURE, c);
   const p = await c.newPage();
-  await p.goto(base);
-  await viaWelcome(p);
+  await p.goto(`${base}?indulas=bemutato`);
+  await tourShown(p);
   assert.equal(await p.locator('#tourText kbd').count(), 0);
   assert.equal(await p.textContent('#tourText'), 'Válaszd ki a kártyacsomagokat, amelyekkel játszotok. Egérrel végighúzva többet is kijelölhetsz. Középen látod, mely kártyák jöhetnek elő a játékban.');
   await c.close();
@@ -1646,10 +1782,12 @@ test('bemutató: nem írható localStorage mellett a munkameneten belül nem jö
   await serve(FIXTURE, c);
   const p = await c.newPage();
   await p.goto(base);
-  await viaWelcome(p);
+  await noTour(p);                                      // nem írható tárolónál nincs átirányítás (3.1)
+  await p.goto(`${base}?indulas=bemutato`);
+  await tourShown(p);
   await p.click('#tourSkip');
   assert.equal(JSON.parse(await p.evaluate(() => sessionStorage.getItem('olvasoka-dev_tour'))).how, 'skipped');
-  await p.reload();
+  await p.goto(`${base}?indulas=bemutato`);             // újra a Kipróbálom ugyanebben a munkamenetben
   await noTour(p);
   await c.close();
 });

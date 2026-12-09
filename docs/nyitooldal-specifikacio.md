@@ -136,6 +136,9 @@ Elemzés: a kiadás napját fel kell jegyezni, mert az idő az első körig ett�
 | `js/core/first-round.js` | `welcome` → `entry`, a kezdőidő forrása (7.) |
 | `manifest.webmanifest` | `start_url`: `./?indulas=app`; `id`: `./` (az app azonosítója ne változzon a `start_url` miatt, a meglévő telepítések megmaradnak) |
 | `sw.js` | a nyitóoldal fájljai az ASSETS-be |
+| `css/tour.css`, `js/ui/tour.js` | az üdvözlő ablak stílusa és a `skippedHint` (csak az üdvözlő ablak használta) törlődik |
+| `eslint.config.js` | a `js/nyito.js` nem modul (`sourceType: 'script'`) |
+| `e2e/app.mjs`, `e2e/layout.mjs`, `e2e/no-google.mjs` | a bemutató a `?indulas=bemutato` címmel indul; friss böngészőben a jogi oldal vissza linkje is a nyitóoldalra visz |
 | `e2e/smoke.mjs` | az élő füstteszt friss böngészővel a `/` címen átirányítást kapna: a teszt `/?indulas=app` címet nyisson, és külön ellenőrizze az átirányítást |
 | docs/bemutato-specifikacio.md | a 10. pont elavult, hivatkozás erre a dokumentumra |
 | docs/kartyacsomagok-specifikacio.md | 7.: a mérés kezdőpontja (7. itt) |

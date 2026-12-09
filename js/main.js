@@ -23,6 +23,12 @@ import { DEFAULTS as PROGRESS_DEFAULTS } from './core/haladas-config.js';
 import { firstRoundKey, initFirstRound, firstRoundData } from './core/first-round.js';
 import { practiceDaysKey, normalizePracticeDays, backfillPracticeDays, recordFinishedRound } from './core/practice-days.js';
 import { dayOf } from './core/exposures.js';
+import { sessionKey, normalizeSession, landingMarkerKey, landingMarker, parseIndulas, firstRoundEntry } from './core/nyitooldal.js';
+
+// A js/nyito.js épp a nyitóoldalra irányít (docs/nyitooldal-specifikacio.md, 3.2): az app nem fut tovább, így nem
+// ír tárolt adatot, nem tölti be a statisztikát és nem regisztrálja a service workert. (Az importált modulok
+// betöltéskor nem csinálnak semmit.)
+if (/** @type {any} */ (globalThis).__olvasokaNyito === 'redirect') await new Promise(() => {});
 
 const $ = (id) => document.getElementById(id);
 const el = new Proxy({}, { get: (c, k) => (c[k] ??= $(k)) });
@@ -37,6 +43,20 @@ const store = createStore();
    Még az első mentés előtt kell eldönteni, van-e már Olvasóka adat a készüléken: régi felhasználótól nem
    kérünk első kört. Tárolás nélkül nincs esemény. */
 const local = (fn) => { try { return fn(globalThis.localStorage); } catch { return null; } };
+
+/* ---------- Érkezés a nyitóoldalról (docs/nyitooldal-specifikacio.md, 4.) ----------
+   ?indulas=bemutato: a nyitóoldal Kipróbálom gombja. A jelző azonnal mentődik (aki a bemutató közben bezárja a lapot,
+   legközelebb sem kerül vissza a nyitóoldalra), és a munkamenetbe kerül, hogy innen jött (first-round, 7.).
+   ?indulas=app: a telepített app (manifest start_url). A paraméter mindkét esetben eltűnik a címből. */
+const SESSION_KEY = sessionKey(ENV.storageKey);
+const readSession = () => { try { return normalizeSession(JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null')); } catch { return normalizeSession(null); } };
+const arrival = parseIndulas(location.search);
+const fromLanding = arrival.indulas === 'bemutato';
+if (fromLanding) {
+  local((s) => s.setItem(landingMarkerKey(ENV.storageKey), JSON.stringify(landingMarker(Date.now()))));
+  try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ ...readSession(), cta: true })); } catch { /* entry: direct */ }
+}
+if (arrival.present) history.replaceState(history.state, '', location.pathname + arrival.clean + location.hash);
 const FIRST_KEY = firstRoundKey(ENV.storageKey);
 const firstRound = (() => {
   const stored = local((s) => JSON.parse(s.getItem(FIRST_KEY) || 'null'));
@@ -45,7 +65,6 @@ const firstRound = (() => {
   if (r.save && !local((s) => { s.setItem(FIRST_KEY, JSON.stringify(r.save)); return true; })) return { ...r, pending: false };
   return r;
 })();
-let welcomeOutcome = 'none';      // ebben a betöltésben: 'tour' | 'skip' | 'none' (nem jelent meg)
 let tourOutcome = 'none';         // ebben a betöltésben: 'done' | 'skipped' | 'none'
 /** A készüléken legelőször induló kör, a round-start előtt. Ha a jelző nem menthető, nem küld (különben ismétlődne). */
 function trackFirstRound(game) {
@@ -53,7 +72,8 @@ function trackFirstRound(game) {
   firstRound.pending = false;
   const seen = local((s) => JSON.parse(s.getItem(FIRST_KEY) || 'null'))?.seen ?? Date.now();
   if (!local((s) => { s.setItem(FIRST_KEY, JSON.stringify({ seen, sent: true })); return true; })) return;
-  stats.track('first-round', firstRoundData({ ms: performance.now(), firstVisit: firstRound.firstVisit, welcome: welcomeOutcome, tour: tourOutcome, game }));
+  const { entry, ms } = firstRoundEntry({ session: readSession(), now: Date.now(), sinceLoad: performance.now() });
+  stats.track('first-round', firstRoundData({ ms, firstVisit: firstRound.firstVisit, entry, tour: tourOutcome, game }));
 }
 
 const saved = store.read();
@@ -414,7 +434,7 @@ document.addEventListener('keydown', (e) => {
 }, true);
 
 document.querySelectorAll('dialog [data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
-// súgó: a fejlécből bármikor; induláskor helyette az Első lépések bemutató (docs/bemutato-specifikacio.md)
+// súgó: a fejlécből bármikor; a nyitóoldal gombjával érkezve helyette az Első lépések bemutató (docs/nyitooldal-specifikacio.md, 4.)
 el.helpBtn.addEventListener('click', () => el.dlgHelp.showModal());
 // a Betűteszt gombja a (már bezárt) Súgó ablakban van, ezért bezáráskor a fejléc Súgó gombja kapja a fókuszt
 el.dlgFont.addEventListener('close', () => el.helpBtn.focus({ preventScroll: true }));
@@ -425,10 +445,12 @@ const tour = createTour(el, { minDays: () => tourDays, onEnd: saveTour });
 // „Bemutató újra” a Súgóban: az 1. lépéstől; a végén a tárolt állapot felülíródik (4.5)
 el.tourAgain.addEventListener('click', () => { el.dlgHelp.close(); tour.start(); });
 
-// Magától (4.1): a listák betöltődtek (első renderelés listákkal) vagy 3 mp eltelt, és az ablak elég nagy.
+// Magától csak a nyitóoldal gombjával érkezve indul, üdvözlő ablak nélkül (docs/nyitooldal-specifikacio.md, 4.), ha még
+// nem látta (4.1): a listák betöltődtek (első renderelés listákkal) vagy 3 mp eltelt, és az ablak elég nagy.
 let listsReady;
 const listsLoaded = new Promise((r) => { listsReady = r; setTimeout(r, 3000); });
 function autoStartTour() {
+  if (!fromLanding) return;
   if (!shouldAutoStart({ tour: app.tour, hideHelp: app.hideHelp, hash: location.hash })) return;
   if (app.lists.length) listsReady();
   listsLoaded.then(() => new Promise((ok) => {
@@ -437,40 +459,9 @@ function autoStartTour() {
     check();
   })).then(() => {
     // közben elindított játék vagy Súgóból indított bemutató: nem indul újra
-    if (!practice.active && !tour.active && !app.tour) openWelcome();
+    if (!practice.active && !tour.active && !app.tour) tour.start();
   });
 }
-
-/* ---------- Üdvözlő ablak (10.): a bemutató előtt, egyszer ---------- */
-// „Mutasd meg”: indul a bemutató (a tárolás a végén, mint eddig). „Kihagyom, kezdjük”, Esc vagy a
-// háttérre kattintás (✕ gomb nincs, 2026-11-19): kihagyott bemutatóként tárolódik, és jön a „Súgóban újra elindíthatod” üzenet.
-// Statisztika: welcome-choice { choice: 'tour' | 'skip', via: 'button' | 'close' }.
-let welcomeChoice = null;
-function openWelcome() {
-  welcomeChoice = null;
-  el.dlgWelcome.showModal();
-}
-function chooseWelcome(choice, via) {
-  welcomeChoice = { choice, via };
-  el.dlgWelcome.close();
-}
-el.welcomeTour.addEventListener('click', () => chooseWelcome('tour', 'button'));
-el.welcomeSkip.addEventListener('click', () => chooseWelcome('skip', 'button'));
-// a háttérre kattintás: a dialog saját területén kívül (a ::backdrop a dialog elemre kattintásnak számít)
-el.dlgWelcome.addEventListener('click', (e) => {
-  if (e.target !== el.dlgWelcome) return;
-  const r = el.dlgWelcome.getBoundingClientRect();
-  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) chooseWelcome('skip', 'close');
-});
-el.dlgWelcome.addEventListener('close', () => {
-  const { choice, via } = welcomeChoice || { choice: 'skip', via: 'close' };   // Esc
-  welcomeChoice = null;
-  welcomeOutcome = choice;
-  stats.track('welcome-choice', { choice, via });
-  if (choice === 'tour') { tour.start(); return; }
-  storeTour('skipped');
-  tour.skippedHint();
-});
 
 /* ---------- verzió és környezet ---------- */
 // a fejlécben a verzió; a dev környezet feltűnő jelzést kap, hogy ne lehessen összetéveszteni

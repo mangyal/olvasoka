@@ -281,7 +281,6 @@ export function createTour(el, { minDays = () => 3, onEnd = () => {} } = {}) {
     /** A játék elindult a bemutató közben: egyenértékű a Kész gombbal (4.2). */
     gameStarted() { if (step) end('done'); },
     /** A kihagyás utáni üzenet (4.4) a bemutató nélkül: az üdvözlő ablak „Kihagyom, kezdjük” után (10.). */
-    skippedHint() { showToast(); el.helpBtn.focus({ preventScroll: true }); },
     /** A szöveg függ külső adattól (haladas.json): újrarajzolás. */
     refresh() { if (step) { render(); schedule(); } },
   };

@@ -32,9 +32,10 @@ export function initFirstRound({ stored, legacy, storageOK, now }) {
 
 /**
  * Az esemény adatai. Tétel, csomagnév és haladás nincs benne.
- * @param {{ ms: number, firstVisit: boolean, welcome: 'tour'|'skip'|'none', tour: 'done'|'skipped'|'none', game: 'read'|'find' }} o
- *   ms: az oldal betöltésétől (performance.now()) az Indításig
+ * @param {{ ms: number, firstVisit: boolean, entry: 'landing'|'direct', tour: 'done'|'skipped'|'none', game: 'read'|'find' }} o
+ *   ms: az Indításig eltelt idő: a nyitóoldal betöltésétől, ha ebben a munkamenetben a nyitóoldal gombjával érkezett
+ *   (entry: 'landing'), különben az app betöltésétől (docs/nyitooldal-specifikacio.md, 7.; js/core/nyitooldal.js firstRoundEntry)
  */
-export function firstRoundData({ ms, firstVisit, welcome, tour, game }) {
-  return { sec: Math.max(0, Math.round(ms / 1000)), firstVisit: firstVisit === true, welcome, tour, game };
+export function firstRoundData({ ms, firstVisit, entry, tour, game }) {
+  return { sec: Math.max(0, Math.round(ms / 1000)), firstVisit: firstVisit === true, entry, tour, game };
 }

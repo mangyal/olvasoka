@@ -19,6 +19,8 @@ export default [
   // a böngészőben futó program
   { files: ['js/**/*.js'], languageOptions: { globals: globals.browser } },
   { files: ['sw.js'], languageOptions: { globals: globals.serviceworker } },
+  // a nyitóoldal-átirányítás szinkron, nem modul szkript a <head> elején (docs/nyitooldal-specifikacio.md, 3.2)
+  { files: ['js/nyito.js'], languageOptions: { sourceType: 'script' } },
   // Node alatt futó tesztek és szkriptek
   {
     files: ['test/**', 'e2e/**', '.github/scripts/**', 'eslint.config.js'],

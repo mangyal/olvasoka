@@ -89,3 +89,29 @@ test('nyitóoldal: csökkentett mozgásnál az animáció áll, és van állók�
   for (const c of animated) assert.ok(stopped.has(c), `csökkentett mozgásnál is mozog: ${c}`);
   assert.match(html(), /class="lp-item oa-i4 still"/, 'az állókép a ma-mi kártya');
 });
+
+/* ---------- belépés az appba (4.) ---------- */
+import { landingMarkerKey, landingMarker, parseIndulas, firstRoundEntry } from '../js/core/nyitooldal.js';
+
+test('nyitóoldal: a jelző kulcsa és alakja (3.3, 4.)', () => {
+  assert.equal(landingMarkerKey('olvasoka'), 'olvasoka_nyitooldal');
+  assert.equal(landingMarkerKey('olvasoka-dev'), 'olvasoka-dev_nyitooldal');
+  assert.deepEqual(landingMarker(123), { v: 1, at: 123 });
+});
+
+test('nyitóoldal: ?indulas= értékei; a paraméter eltűnik, a többi megmarad (4.)', () => {
+  assert.deepEqual(parseIndulas('?indulas=bemutato'), { indulas: 'bemutato', present: true, clean: '' });
+  assert.deepEqual(parseIndulas('?indulas=app'), { indulas: 'app', present: true, clean: '' });
+  assert.deepEqual(parseIndulas('?indulas=valami'), { indulas: null, present: true, clean: '' });
+  assert.deepEqual(parseIndulas('?a=1&indulas=app&b=2'), { indulas: 'app', present: true, clean: '?a=1&b=2' });
+  assert.deepEqual(parseIndulas(''), { indulas: null, present: false, clean: '' });
+  assert.deepEqual(parseIndulas('?x=1'), { indulas: null, present: false, clean: '?x=1' });
+});
+
+test('nyitóoldal: first-round entry és a mérés kezdőpontja (7.)', () => {
+  assert.deepEqual(firstRoundEntry({ session: null, now: 10_000, sinceLoad: 800 }), { entry: 'direct', ms: 800 });
+  assert.deepEqual(firstRoundEntry({ session: { at: 2_000 }, now: 10_000, sinceLoad: 800 }), { entry: 'direct', ms: 800 }, 'csak olvasta, a gombbal nem jött');
+  assert.deepEqual(firstRoundEntry({ session: { cta: true, at: 2_000 }, now: 10_000, sinceLoad: 800 }), { entry: 'landing', ms: 8_000 });
+  assert.deepEqual(firstRoundEntry({ session: { cta: true }, now: 10_000, sinceLoad: 800 }), { entry: 'landing', ms: 800 }, 'ismeretlen betöltési idő');
+  assert.deepEqual(firstRoundEntry({ session: { cta: true, at: 20_000 }, now: 10_000, sinceLoad: 800 }), { entry: 'landing', ms: 800 }, 'visszaállt óra');
+});

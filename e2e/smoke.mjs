@@ -7,6 +7,10 @@
 //   - a /dev akkor is a dev oldalra visz, ha az éles service worker már telepítve van (v1.0.1 hiba)
 //   - a dev verziója ≥ az élesé (a +N utótag nélkül; ha kisebb: egy hotfix után a main-t nem
 //     olvasztották vissza a dev-be)
+//   - friss böngészőben a / a nyitóoldalra visz (docs/nyitooldal-specifikacio.md), ha a kiadásban már van nyitóoldal
+//
+// Az app címét a verzióellenőrzések `?indulas=app`-pal nyitják meg (mint a telepített app): friss böngészőben
+// a sima cím a nyitóoldalra irányítana. A régi (nyitóoldal nélküli) kód a paramétert figyelmen kívül hagyja.
 //
 // EXPECT_PROD / EXPECT_DEV (opcionális): a frissen kiadott verziók. Ha meg vannak adva, a teszt
 // addig vár (legfeljebb WAIT_S mp), amíg az oldal ezeket mutatja – a GitHub Pages gyorsítótára
@@ -42,12 +46,15 @@ async function newContext() {
   return ctx;
 }
 
+/** Az app címe átirányítás nélkül (docs/nyitooldal-specifikacio.md, 3.1). */
+const APP = '?indulas=app';
+
 /** Megnyitja a címet friss böngészőben (service worker és tároló nélkül), és kiolvassa a fejlécet. */
 async function open(path, { page } = {}) {
   const own = !page;
   page ??= await (await newContext()).newPage();
   try {
-    await page.goto(url(path), { waitUntil: 'load' });
+    await page.goto(url(path + APP), { waitUntil: 'load' });
     await page.waitForFunction(() => document.getElementById('appVersion')?.textContent, null, { timeout: 15000 });
     const label = (await page.textContent('#appVersion')).trim();
     const m = label.match(LABEL);
@@ -115,7 +122,7 @@ test('dev (/dev, perjel nélkül) telepített éles service workerrel is a dev o
   const ctx = await newContext();
   const page = await ctx.newPage();
   try {
-    await page.goto(url(BASE.pathname));
+    await page.goto(url(BASE.pathname + APP));
     // az éles service worker települ és átveszi az oldalt (skipWaiting + clients.claim)
     await page.waitForFunction(() => !!navigator.serviceWorker?.controller, null, { timeout: 30000 });
     const r = await open(DEV_NO_SLASH, { page });
@@ -178,10 +185,33 @@ for (const env of ['dev', 'prod']) {
       const lists = await page.request.get(url(`${root}lists.json`), { failOnStatusCode: false });
       if (lists.status() === 404) { t.skip('ez a környezet még nem a lists.json-ból tölt (régi kód)'); return; }
       if (lists.status() === 429) { t.skip('a GitHub Pages 429-et ad (túl sok kérés), nem ellenőrizhető'); return; }
-      await page.goto(url(root), { waitUntil: 'load' });
+      await page.goto(url(root + APP), { waitUntil: 'load' });
       await page.locator('#listNav .nav-item').first().waitFor({ timeout: 20000 });
       await page.waitForTimeout(1000);
       assert.deepEqual(google, [], 'Google-domainre nem mehet kérés');
+    } finally {
+      await ctx.close();
+    }
+  });
+}
+
+// Nyitóoldal (docs/nyitooldal-specifikacio.md, 3., 11.): friss böngészőben a / a nyitóoldalra visz. Az élesen akkor
+// kötelező, ha a kiadás már tartalmazza (amíg nem: kihagyva), ugyanúgy, mint a jogi oldalaknál.
+for (const env of ['dev', 'prod']) {
+  test(`nyitóoldal (${env}): friss böngészőben a /${env === 'dev' ? 'dev/' : ''} a nyitóoldalra visz`, async (t) => {
+    const root = env === 'dev' ? DEV_NO_SLASH + '/' : BASE.pathname;
+    const ctx = await newContext();
+    const page = await ctx.newPage();
+    try {
+      const head = await page.request.get(url(`${root}bemutatkozas/`), { failOnStatusCode: false });
+      if (head.status() === 429) { t.skip('a GitHub Pages 429-et ad (túl sok kérés), nem ellenőrizhető'); return; }
+      if (env === 'prod' && head.status() === 404) { t.skip('az éles kiadásban még nincs nyitóoldal'); return; }
+      assert.equal(head.status(), 200);
+      await page.goto(url(root), { waitUntil: 'load' });
+      await page.waitForURL((u) => u.pathname === `${root}bemutatkozas/`, { timeout: 15000 });
+      assert.equal((await page.textContent('h1')).trim(), 'Gyakoroljátok együtt az olvasást!');
+      assert.equal(await page.getAttribute('a[data-place="hero"]', 'href'), '../?indulas=bemutato');
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.env === 'dev'), env === 'dev', 'DEV jelzés');
     } finally {
       await ctx.close();
     }
