@@ -103,7 +103,9 @@ A repóbeli `parok.json` az egyetlen forrás minden párra, költségre és rác
 
 A kiegyenlítő görbe deploy-kor készül a teljes listára, hogy a fokozatok közel egyenlő lépésekben nehezedjenek. A görbe kártyaszámonként (N = 4, 6, 8) a kiadott `parok.json` `racs.csuszka_gorbe` kulcsába kerül; a repóba nem.
 
-A teljes lista a környezet Google táblázatából jön (ugyanaz a cím, amit az app is olvas). Ha a táblázat nem érhető el, nem CSV-t ad vagy nincs benne lista, a repó `lists.txt`-je a tartalék, figyelmeztetéssel; a deploy ilyenkor nem áll meg. A szkript: `.github/scripts/calibrate.mjs`.
+A teljes lista a deploy által beillesztett `lists.json`-ból jön (a lists-data ág környezeti snapshotja). A régi, `lists.json` nélküli fa a környezet Google táblázatát olvassa, tartalékként a `lists.txt`-t. A szkript: `.github/scripts/calibrate.mjs`.
+
+**Gyorsítótár.** A görbe csak a bemeneteitől függ: a kalibráló szkripttől, a fa `parok.json`-jától, a beillesztett `lists.json`-tól és a kalibrálás által betöltött `js/core` moduloktól (a `config.js` kivételével, mert azt a deploy környezetenként írja). Ezekből egy kulcs készül (`.github/scripts/calib-cache.mjs`), és a görbe ezzel a kulccsal az Actions gyorsítótárába kerül. Ha a kulcs már szerepel, a deploy nem kalibrál újra, csak beírja a görbét, és a fa saját `validateConfig`-jával ellenőrzi. A környezet nem része a kulcsnak, így egy dev push az éles fát nem kalibrálja újra. A görbe előre is elkészül: a „Listák importálása (dev)” a dev, a „Listák élesítése (prod)” az éles listákra kalibrál, és hibás görbénél commit nélkül megáll. A PR-on a Tesztek `calibration` jobja akkor kalibrál, ha a PR a bemenetet változtatja, és az összesítőben megmutatja a görbe változását a cél-ághoz képest. A gyorsítótár csak gyorsít: üres vagy hibás bejegyzésnél a kalibrálás ugyanúgy lefut, mint korábban.
 
 1. **Mutató:** a rács tételeinek átlagos távolsága a horgonytól (kisebb = nehezebb).
 2. **Mintavétel:** a teljes lista minden horgonynak választható tétele (legalább 2 tételes csoportból, 2.14) egyszer horgony; horgonyonként 20 rács, kártyaszámonként külön.
