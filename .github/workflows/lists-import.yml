@@ -9,8 +9,9 @@ name: Listák importálása (dev)
 # 3. Adat-füstteszt: a dev kódfa (dev ág) a snapshotot lists.json-ként kapja, és a kódfa saját
 #    e2e/lists-data.mjs tesztje lefut. Ha a dev kódfa még nem a lists.json-ból tölt (PR4 előtt), az import
 #    itt megáll (12. pont). A szkript a kódfa gyökerében lévő lists.json-t szolgálja ki és ellenőrzi.
-# 4. Különbség az előző dev.json-hoz képest az összesítőben.
-# 5. Commit a lists-data ágra (dev.json), majd a Kiadás (GitHub Pages) workflow indítása.
+# 4. Kalibrálás az új dev.json-on (a görbe a deploy gyorsítótárába kerül; hibánál nincs commit).
+# 5. Különbség az előző dev.json-hoz képest az összesítőben.
+# 6. Commit a lists-data ágra (dev.json), majd a Kiadás (GitHub Pages) workflow indítása.
 #
 # Hiba esetén nincs commit. A Google a közzétett CSV-t kb. 5 percig gyorsítótárazza: közvetlenül
 # szerkesztés után régi tartalom jöhet, vagy a két fül eltérése miatt hiba; néhány perc múlva újra kell futtatni.
@@ -71,6 +72,28 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           node --test e2e/lists-data.mjs
+
+      # A dev görbe kalibrálása már az importnál (docs/keresd-meg-heurisztika.md, Kalibrálás deploy-kor):
+      # ha az új listákkal a kalibrálás hibás (pl. kevés horgony), az import commit nélkül megáll, így a deploy
+      # nem törik el rajta. A görbe a gyorsítótárba kerül ugyanazzal a kulccsal, amit a deploy a dev fára
+      # számol (a dev kódfa + ugyanez a dev.json), így a most induló Kiadás nem kalibrál újra.
+      - name: Kalibrálás (dev görbe előre)
+        id: calib
+        run: |
+          set -e
+          key=$(node .github/scripts/calib-cache.mjs key devtree devtree/.github/scripts/calibrate.mjs || true)
+          node devtree/.github/scripts/calibrate.mjs devtree dev
+          if [ -n "$key" ]; then
+            node .github/scripts/calib-cache.mjs store devtree .calib/curve.json
+            echo "key=$key" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Kalibrálás – mentés a gyorsítótárba
+        if: steps.calib.outputs.key != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .calib/curve.json
+          key: calib-${{ steps.calib.outputs.key }}
 
       - name: Commit (lists-data/dev.json)
         run: |

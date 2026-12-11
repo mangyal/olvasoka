@@ -92,6 +92,8 @@ jobs:
           fi
           # az éles fa saját kalibráló szkriptje (ha már van benne Keresd meg!); a dev a sajátját a devsrc-ből futtatja
           if [ -f site/.github/scripts/calibrate.mjs ]; then cp site/.github/scripts/calibrate.mjs "$RUNNER_TEMP/calibrate-prod.mjs"; fi
+          # a kalibrált görbe gyorsítótára (kulcs, alkalmazás, mentés); ha még nincs, gyorsítótár nélkül megy
+          if [ -f site/.github/scripts/calib-cache.mjs ]; then cp site/.github/scripts/calib-cache.mjs "$RUNNER_TEMP/"; fi
           # a Haladás konfigurációjának ellenőrzője ugyanígy fánként (ha már van benne)
           if [ -f site/.github/scripts/check-haladas.mjs ]; then cp site/.github/scripts/check-haladas.mjs "$RUNNER_TEMP/check-haladas-prod.mjs"; fi
           rm -rf site/.git site/.github
@@ -155,14 +157,91 @@ jobs:
           node "$T" insert --tree site --env prod --data listsdata
           if [ -d site/dev ]; then node "$T" insert --tree site/dev --env dev --data listsdata; fi
 
-      - name: Keresd meg! nehézségi görbe (kalibrálás a listákon)
-        # A görbe kártyaszámonként a kiadott parok.json-ba kerül, a repóba nem. A lista a beillesztett lists.json-ból
-        # jön; régi fában a környezet táblázatából (az előző lépés címével), tartalékként a lists.txt-ből.
-        # Hibás parok.json vagy hibás lists.json esetén a kiadás megáll.
+      # Keresd meg! nehézségi görbe: kalibrálás a listákon, tartalom szerinti gyorsítótárral.
+      # A görbe kártyaszámonként a kiadott parok.json-ba kerül, a repóba nem. A kulcs a kalibrálás összes
+      # bemenetéből készül (szkript, parok.json, beillesztett lists.json, a betöltött js/core modulok;
+      # .github/scripts/calib-cache.mjs), a környezet nem része: egy dev push az éles fát nem kalibrálja újra,
+      # és a kiadás a dev-ben már kiszámolt görbét kapja, ha a listák is azonosak. Változott bemenetnél,
+      # régi (lists.json nélküli) fánál, vagy ha a gyorsítótár üres/hibás, a kalibrálás lefut, mint eddig.
+      # Hibás parok.json vagy hibás lists.json esetén a kiadás megáll (a gyorsítótárból vett görbét is a
+      # fa saját validateConfig-ja ellenőrzi).
+      - name: Kalibrálás – gyorsítótár-kulcsok
+        id: ck
+        run: |
+          C="$RUNNER_TEMP/calib-cache.mjs"
+          if [ ! -f "$C" ]; then echo "Nincs calib-cache.mjs: gyorsítótár nélkül."; exit 0; fi
+          if [ -f "$RUNNER_TEMP/calibrate-prod.mjs" ]; then
+            echo "prod=$(node "$C" key site "$RUNNER_TEMP/calibrate-prod.mjs" || true)" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -f devsrc/.github/scripts/calibrate.mjs ] && [ -d site/dev ]; then
+            echo "dev=$(node "$C" key site/dev devsrc/.github/scripts/calibrate.mjs || true)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Kalibrálás (éles) – gyorsítótár
+        id: cprod
+        if: steps.ck.outputs.prod != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: .calib/curve.json
+          key: calib-${{ steps.ck.outputs.prod }}
+
+      - name: Keresd meg! nehézségi görbe (éles)
+        env:
+          KEY: ${{ steps.ck.outputs.prod }}
+          HIT: ${{ steps.cprod.outputs.cache-hit }}
         run: |
           set -e
+          C="$RUNNER_TEMP/calib-cache.mjs"
+          if [ "$HIT" = true ] && node "$C" apply site .calib/curve.json; then
+            echo "- Kalibrálás (éles): gyorsítótárból" >> "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          rm -rf .calib
           if [ -f "$RUNNER_TEMP/calibrate-prod.mjs" ]; then node "$RUNNER_TEMP/calibrate-prod.mjs" site prod; fi
-          if [ -f devsrc/.github/scripts/calibrate.mjs ]; then node devsrc/.github/scripts/calibrate.mjs site/dev dev; fi
+          if [ -n "$KEY" ]; then node "$C" store site .calib/curve.json; fi
+          echo "- Kalibrálás (éles): újraszámolva" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Kalibrálás (éles) – mentés a gyorsítótárba
+        if: steps.ck.outputs.prod != '' && steps.cprod.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .calib/curve.json
+          key: calib-${{ steps.ck.outputs.prod }}
+
+      - name: Kalibrálás (dev) – előkészítés
+        if: steps.ck.outputs.dev != ''
+        run: rm -rf .calib
+
+      - name: Kalibrálás (dev) – gyorsítótár visszatöltése
+        id: cdevr
+        if: steps.ck.outputs.dev != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: .calib/curve.json
+          key: calib-${{ steps.ck.outputs.dev }}
+
+      - name: Keresd meg! nehézségi görbe (dev)
+        env:
+          KEY: ${{ steps.ck.outputs.dev }}
+          HIT: ${{ steps.cdevr.outputs.cache-hit }}
+        run: |
+          set -e
+          C="$RUNNER_TEMP/calib-cache.mjs"
+          if [ ! -f devsrc/.github/scripts/calibrate.mjs ]; then exit 0; fi
+          if [ "$HIT" = true ] && node "$C" apply site/dev .calib/curve.json; then
+            echo "- Kalibrálás (dev): gyorsítótárból" >> "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          rm -rf .calib
+          node devsrc/.github/scripts/calibrate.mjs site/dev dev
+          if [ -n "$KEY" ]; then node "$C" store site/dev .calib/curve.json; fi
+          echo "- Kalibrálás (dev): újraszámolva" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Kalibrálás (dev) – mentés a gyorsítótárba
+        # ha a dev kulcsa az élesével azonos, a görbe már a gyorsítótárban van (a visszatöltés talált)
+        if: steps.ck.outputs.dev != '' && steps.cdevr.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .calib/curve.json
+          key: calib-${{ steps.ck.outputs.dev }}
 
       - name: Haladás küszöbei (haladas.json ellenőrzése)
         # Ismeretlen kulcs, rossz típus vagy értelmetlen érték esetén a kiadás megáll. Ha a fában még nincs

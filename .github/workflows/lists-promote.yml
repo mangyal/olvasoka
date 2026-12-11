@@ -7,6 +7,7 @@ name: Listák élesítése (prod)
 # 2. Újravalidálja a dev.json-t, megtartja a prod stage-ű csomagokat (environment: prod,
 #    sourceGeneratedAt = a dev generatedAt). Hiba, ha nincs prod csomag, vagy nincs köztük default.
 # 3. Különbség a jelenlegi prod.json-hoz képest az összesítőben.
+# 3a. Kalibrálás az új prod.json-on (a görbe a deploy gyorsítótárába kerül; hibánál nincs commit).
 # 4. A jelenlegi prod.json → prod.prev.json (első élesítéskor kimarad), majd az új prod.json.
 # 5. Commit a lists-data ágra, majd a Kiadás (GitHub Pages) workflow indítása.
 
@@ -39,6 +40,27 @@ jobs:
 
       - name: Prod snapshot a dev.json-ból
         run: node .github/scripts/lists.mjs promote --data "$DATA"
+
+      # Az éles görbe kalibrálása az élesítésnél: hibás görbénél az élesítés commit nélkül megáll. A görbe a
+      # gyorsítótárba kerül azzal a kulccsal, amit a deploy az éles fára (main + prod.json) számol.
+      - name: Kalibrálás (éles görbe előre)
+        id: calib
+        run: |
+          set -e
+          node .github/scripts/lists.mjs insert --tree . --env prod --data "$DATA"
+          key=$(node .github/scripts/calib-cache.mjs key . .github/scripts/calibrate.mjs || true)
+          node .github/scripts/calibrate.mjs . prod
+          if [ -n "$key" ]; then
+            node .github/scripts/calib-cache.mjs store . .calib/curve.json
+            echo "key=$key" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Kalibrálás – mentés a gyorsítótárba
+        if: steps.calib.outputs.key != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .calib/curve.json
+          key: calib-${{ steps.calib.outputs.key }}
 
       - name: Commit (lists-data/prod.json, prod.prev.json)
         run: |
