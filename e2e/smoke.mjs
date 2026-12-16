@@ -7,6 +7,7 @@
 //   - a /dev akkor is a dev oldalra visz, ha az éles service worker már telepítve van (v1.0.1 hiba)
 //   - a dev verziója ≥ az élesé (a +N utótag nélkül; ha kisebb: egy hotfix után a main-t nem
 //     olvasztották vissza a dev-be)
+//   - a keresők a dev oldalait nem indexelhetik (noindex), az éles oldalait igen
 //   - friss böngészőben a / a nyitóoldalra visz (docs/nyitooldal-specifikacio.md), ha a kiadásban már van nyitóoldal
 //
 // Az app címét a verzióellenőrzések `?indulas=app`-pal nyitják meg (mint a telepített app): friss böngészőben
@@ -216,4 +217,26 @@ for (const env of ['dev', 'prod']) {
       await ctx.close();
     }
   });
+}
+
+// Keresők (.github/scripts/make-dev-variant.py): a dev minden oldala noindex, az élesen viszont soha nem lehet az.
+for (const env of ['dev', 'prod']) {
+  for (const dir of ['', 'bemutatkozas/', 'impresszum/', 'adatkezeles/']) {
+    const path = (env === 'dev' ? 'dev/' : '') + dir;
+    test(`keresők (${env}): /${path} ${env === 'dev' ? 'noindex' : 'indexelhető'}`, async (t) => {
+      // a kiadás után a Pages gyorsítótára egy ideig még a régi aloldalt adhatja: újrapróbál
+      const until = Date.now() + (EXPECT.prod || EXPECT.dev ? WAIT_MS : 0);
+      let res, noindex;
+      for (;;) {
+        res = await fetch(url(path), { cache: 'no-store' });
+        noindex = /<meta name="robots" content="noindex">/.test(await res.text())
+          || /noindex/i.test(res.headers.get('x-robots-tag') || '');
+        if ((res.ok && noindex === (env === 'dev')) || Date.now() > until) break;
+        await new Promise((r) => setTimeout(r, 20000));
+      }
+      if (res.status === 429) { t.skip('a GitHub Pages 429-et ad (túl sok kérés), nem ellenőrizhető'); return; }
+      assert.equal(res.status, 200);
+      assert.equal(noindex, env === 'dev');
+    });
+  }
 }
