@@ -239,6 +239,10 @@ Chrome-mal megnyitja az élő oldalt (`e2e/smoke.mjs`), és ellenőrzi: a `/` é
 van verziószám, és a dev verziója ≥ az élesé. Ha piros: a GitHub e-mailt küld; ha a dev régebbi,
 nézd meg a *Dev szinkron* issue-t. Helyben: `npm ci && npx playwright install chromium && npm run smoke`.
 
+**Mi kerül ki az oldalra:** csak a futáshoz kellő fájlok. A `docs/`, a `test/`, az `e2e/`, a README és a
+fejlesztői beállítások (`package.json` stb.) kimaradnak (`deploy.yml`, *Csak a futáshoz kellő fájlok* lépés). Új, csak a
+fejlesztéshez kellő mappát vagy fájlt ott is fel kell venni. A `jogi/*.md` kell az Impresszumhoz és az Adatkezeléshez.
+
 A main-be csak `dev`, `hotfix/*` vagy `infra/*` ágból mehet PR (`.github/workflows/release-check.yml`).
 Az `infra/*` a workflow-k és a kiadási eszközök módosítására való: mivel egy push a saját ágának
 `deploy.yml`-jét futtatja, ezek a változtatások közvetlenül a `main`-be menjenek (a `dev`-be a
