@@ -3,6 +3,7 @@
 - manifest: más név, sötét témaszín; az `id` a /dev/ címre mutat, így külön alkalmazásként települ
 - ikonok: a világoskék háttér helyett sötét, hogy a kezdőképernyőn ne lehessen összetéveszteni
 - index.html: témaszín és iOS-cím
+- minden HTML oldal: `noindex`, hogy a keresők ne vegyék fel a dev oldalt (az éles indexelhető marad)
 
 Használat: python3 make-dev-variant.py <dev mappa>
 """
@@ -31,6 +32,18 @@ h = re.sub(r'(<meta name="theme-color" content=")[^"]*', r'\g<1>' + THEME, h)
 h = h.replace('content="Olvasóka">', 'content="Olvasóka DEV">')
 h = h.replace('<title>Olvasóka</title>', '<title>Olvasóka DEV</title>')
 h_path.write_text(h, encoding='utf-8')
+
+# Keresők: minden dev oldal noindex. A charset után, a szkriptek elé kerül, mert az index.html szkriptje
+# átirányíthat a nyitóoldalra. A canonical kikerül: az éles oldalra mutat, és ellentmondana a noindexnek.
+# A robots.txt ne tiltsa a /dev/-et: akkor a keresők nem látnák ezt a címkét.
+CHARSET = '<meta charset="utf-8">'
+for page in root.rglob('*.html'):
+    t = page.read_text(encoding='utf-8')
+    if t.count(CHARSET) != 1:
+        sys.exit(f'noindex: nem pontosan egy {CHARSET} van itt: {page}')
+    t = re.sub(r'<link rel="canonical"[^>]*>\n?', '', t)
+    t = t.replace(CHARSET, CHARSET + '\n<meta name="robots" content="noindex">')
+    page.write_text(t, encoding='utf-8')
 
 # SVG ikonok
 for svg in (root / 'img/icons').glob('*.svg'):
