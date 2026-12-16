@@ -251,6 +251,27 @@ jobs:
           if [ -f "$RUNNER_TEMP/check-haladas-prod.mjs" ]; then node "$RUNNER_TEMP/check-haladas-prod.mjs" site; fi
           if [ -f devsrc/.github/scripts/check-haladas.mjs ]; then node devsrc/.github/scripts/check-haladas.mjs site/dev; fi
 
+      - name: Csak a futáshoz kellő fájlok
+        # A dokumentáció, a tesztek és a fejlesztői beállítások nem kerülnek ki az oldalra. A jogi/*.md marad:
+        # az Impresszum és az Adatkezelés a böngészőben ezekből tölti be a szöveget. Utolsó lépés, mert a fenti
+        # szkripteknek kell a package.json ("type": "module"). A kiadás megáll, ha máshol is maradt .md fájl,
+        # vagy ha hiányzik egy fájl, amit a service worker (sw.js, ASSETS) tárolna.
+        run: |
+          set -e
+          for t in site/dev site; do   # előbb a dev, mert a site a dev-et is tartalmazza
+            [ -d "$t" ] || continue
+            (cd "$t" && rm -rf docs test e2e README.md .gitignore package.json package-lock.json \
+              eslint.config.js tsconfig.json typecheck-baseline.json)
+            md=$(find "$t" -name '*.md' -not -path '*/jogi/*')
+            if [ -n "$md" ]; then echo "::error::nem várt .md fájl a kiadásban: $md"; exit 1; fi
+            sed -n "/^const ASSETS = \[/,/^\];/s/^ *'\(.*\)',.*/\1/p" "$t/sw.js" > "$RUNNER_TEMP/assets.txt"
+            [ -s "$RUNNER_TEMP/assets.txt" ] || { echo "::error::$t/sw.js: az ASSETS lista nem olvasható"; exit 1; }
+            while read -r f; do
+              [ -e "$t/$f" ] || { echo "::error::hiányzó fájl a kiadásból: $t/$f"; exit 1; }
+            done < "$RUNNER_TEMP/assets.txt"
+          done
+          echo "Kiadott fájlok: $(find site -type f | wc -l)"
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
