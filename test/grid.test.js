@@ -224,3 +224,54 @@ test('kalibrálás: csak 1 tételes csoportok → az alapgörbe (nincs horgony)'
   const pool = createPool(['a', 'm', 'ma', 'ok'], CC);
   assert.deepEqual(calibrateCurve(pool, 4), CC.levels);
 });
+
+/* ---------- gyorsított rácsépítés: ugyanaz, mint a definíció ---------- */
+
+/**
+ * A gridFrom definíció szerinti (minden húzásnál mindent újraszámoló) változata. A gyorsított gridFrom
+ * (horgonyonkénti előszámítás, csak a változott súlyok újraszámolása) ugyanazt a rácsot kell adja
+ * ugyanabból a seedből: ugyanazok a súlyok, ugyanabban a sorrendben, ugyanannyi rng-hívással.
+ */
+function gridFromRef(pool, a, n, s, rng) {
+  const { d, pre, entries } = pool, p = pool.cc.sharpen, b = pool.cc.prefixWeight ?? 0;
+  const grid = [a];
+  const cands = pool.entries.map((e, i) => i).filter((i) => i !== a && pool.entries[i].group === pool.entries[a].group);
+  const minD = new Map(cands.map((x) => [x, d[x][a]]));
+  const maxPre = new Map(cands.map((x) => [x, pre[x][a]]));
+  while (grid.length < n && cands.length) {
+    const weights = cands.map((x) => {
+      const T = 1 - Math.exp(-minD.get(x));
+      const K = Math.exp(-d[x][a]);
+      const len = entries[x].tokens.length;
+      const K2 = b && len > 1 ? (1 - b) * K + b * maxPre.get(x) / len : K;
+      return Math.pow((1 - s) * T + s * K2, p);
+    });
+    let sum = 0;
+    for (const w of weights) sum += w;
+    let k;
+    if (!(sum > 0)) k = Math.floor(rng() * weights.length);
+    else {
+      let r = rng() * sum;
+      k = weights.length - 1;
+      for (let i = 0; i < weights.length; i++) { r -= weights[i]; if (r < 0) { k = i; break; } }
+    }
+    const x = cands.splice(k, 1)[0];
+    grid.push(x);
+    for (const y of cands) {
+      minD.set(y, Math.min(minD.get(y), d[y][x]));
+      maxPre.set(y, Math.max(maxPre.get(y), pre[y][x]));
+    }
+  }
+  return grid;
+}
+
+test('gridFrom: a gyorsított változat rácsonként azonos a definícióval (β = 0 és β > 0)', () => {
+  for (const beta of [0, 0.5]) {
+    const pool = createPool(LIST, { ...CC, prefixWeight: beta });
+    const an = anchorChoices(pool);
+    for (let t = 0; t < 3000; t++) {
+      const a = an[t % an.length], n = [2, 4, 6, 8][t % 4], s = (t % 11) / 10;
+      assert.deepEqual(gridFrom(pool, a, n, s, seeded(t)), gridFromRef(pool, a, n, s, seeded(t)), `β=${beta} t=${t}`);
+    }
+  }
+});

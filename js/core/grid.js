@@ -273,10 +273,37 @@ export const anchorChoices = (pool) =>
 /**
  * A horgonyhoz a készlet: csak a horgony csoportjának többi tétele (2.14, K-2). Más csoportból való
  * feltöltés nincs; ha a csoport kicsi, a rács kevesebb kártyából áll (K-3).
+ *
+ * A horgonyonként változatlan adatokat (a jelöltek sorrendje, d(x, h), e^(−d(x, h)), pre(x, h)) a készlethez
+ * kötve egyszer számolja ki: a kalibrálás horgonyonként több százszor épít rácsot ugyanabból.
+ * A sorrend és az értékek a korábbi (minden hívásnál újraszámolt) változatéval azonosak.
  */
-function tiers(pool, a) {
-  const g = pool.entries[a].group;
-  return [pool.entries.map((e, i) => i).filter((i) => i !== a && pool.entries[i].group === g)];
+const anchorCache = new WeakMap();
+function anchorData(pool, a) {
+  let byAnchor = anchorCache.get(pool);
+  if (!byAnchor) {
+    const groups = new Map();
+    pool.entries.forEach((e, i) => {
+      if (!groups.has(e.group)) groups.set(e.group, []);
+      groups.get(e.group).push(i);
+    });
+    byAnchor = { groups, anchors: new Map() };
+    anchorCache.set(pool, byAnchor);
+  }
+  let ad = byAnchor.anchors.get(a);
+  if (!ad) {
+    const { d, pre } = pool;
+    const cands = byAnchor.groups.get(pool.entries[a].group).filter((i) => i !== a);
+    ad = {
+      cands,
+      dist: Float64Array.from(cands, (x) => d[x][a]),
+      near: Float64Array.from(cands, (x) => Math.exp(-d[x][a])),
+      far: Float64Array.from(cands, (x) => 1 - Math.exp(-d[x][a])),
+      pre: Uint8Array.from(cands, (x) => pre[x][a]),
+    };
+    byAnchor.anchors.set(a, ad);
+  }
+  return ad;
 }
 
 /** Egy súlyozott húzás; ha minden súly 0, egyenletes. */
@@ -292,32 +319,36 @@ export function gridFrom(pool, a, n, s, rng) {
   const grid = [a];
   // T(x) = 1 − e^(−min_r d(x,r)) a rács eddigi tagjaitól; K(x) = e^(−d(x,h)) a horgonytól;
   // M(x) = max_r pre(x,r) / |x| a rács minden eddigi tagjától; K'(x) = (1 − β)·K(x) + β·M(x), |x| > 1
-  const minD = new Map(), maxPre = new Map();
-  for (const tier of tiers(pool, a)) {
-    const cands = tier.slice();
-    for (const x of cands) {
-      minD.set(x, d[x][a]);
-      if (b) maxPre.set(x, grid.reduce((m, r) => Math.max(m, pre[x][r]), 0));
-    }
-    while (grid.length < n && cands.length) {
-      const weights = cands.map((x) => {
-        const T = 1 - Math.exp(-minD.get(x));
-        const K = Math.exp(-d[x][a]);
-        // β = 0: pontosan a régi K (a rácsok a mostaniakkal azonosak). Egybetűs jelöltnél nincs
-        // értelmezhető közös kezdet: ott is K marad, különben a (1 − β)·K a betűrácsokat könnyítené.
-        const len = entries[x].tokens.length;
-        const K2 = b && len > 1 ? (1 - b) * K + b * maxPre.get(x) / len : K;
-        return Math.pow((1 - s) * T + s * K2, p);
-      });
-      const k = pickAmong(weights, rng);
-      const x = cands.splice(k, 1)[0];
-      grid.push(x);
-      for (const y of cands) {
-        minD.set(y, Math.min(minD.get(y), d[y][x]));
-        if (b) maxPre.set(y, Math.max(maxPre.get(y), pre[y][x]));
+  // A jelöltenkénti értékek párhuzamos tömbökben vannak (a jelölt kivételekor mindből kiesik);
+  // egy jelölt súlya csak akkor számolódik újra, ha a T-je vagy az M-je változott.
+  const ad = anchorData(pool, a);
+  const cands = Array.from(ad.cands);
+  const minD = Array.from(ad.dist), T = Array.from(ad.far), maxPre = Array.from(ad.pre);
+  const K2 = cands.map((x, k) => {
+    // β = 0: pontosan a régi K (a rácsok a mostaniakkal azonosak). Egybetűs jelöltnél nincs
+    // értelmezhető közös kezdet: ott is K marad, különben a (1 − β)·K a betűrácsokat könnyítené.
+    const len = entries[x].tokens.length;
+    return b && len > 1 ? (1 - b) * ad.near[k] + b * maxPre[k] / len : ad.near[k];
+  });
+  const weight = (k) => Math.pow((1 - s) * T[k] + s * K2[k], p);
+  const weights = cands.map((_, k) => weight(k));
+  while (grid.length < n && cands.length) {
+    const k = pickAmong(weights, rng);
+    const x = cands[k];
+    for (const arr of [cands, minD, T, maxPre, K2, weights]) arr.splice(k, 1);
+    grid.push(x);
+    const dx = d[x], px = pre[x];
+    for (let j = 0; j < cands.length; j++) {
+      const y = cands[j];
+      let changed = false;
+      if (dx[y] < minD[j]) { minD[j] = dx[y]; T[j] = 1 - Math.exp(-minD[j]); changed = true; }
+      if (b && px[y] > maxPre[j]) {
+        maxPre[j] = px[y];
+        const len = entries[y].tokens.length;
+        if (len > 1) { K2[j] = (1 - b) * Math.exp(-d[y][a]) + b * maxPre[j] / len; changed = true; }
       }
+      if (changed) weights[j] = weight(j);
     }
-    if (grid.length >= n) break;
   }
   return grid;
 }
